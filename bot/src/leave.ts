@@ -1,5 +1,5 @@
 // Guild war leave (ลาวอร์): a second button panel, posted by an admin with /panel type:leave in its own channel.
-// Members pick the war days they'll miss and the bot posts a notice in that channel.
+// Members pick the war days they'll miss; the list shows only when someone presses "ใครลาบ้าง" (just to them).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
 import { deferred, msg, type Deps, type Handled, type Interaction } from "./actions.js";
@@ -105,9 +105,11 @@ export function leavePanelMessage() {
         title: "🏳️ ลาวอร์กิลด์",
         color: 0xe67e22,
         description: [
-          "**🙋 ลาวอร์** เลือกวันวอร์ (เสาร์/อาทิตย์) ที่ไม่ได้เข้า (เลือกได้หลายวัน) บอทจะแจ้งในช่องนี้",
+          "**🙋 ลาวอร์** เลือกวันวอร์ (เสาร์/อาทิตย์) ที่ไม่ได้เข้า (เลือกได้หลายวัน)",
           "**📋 ใครลาบ้าง** ดูรายชื่อคนที่ลาวอร์ที่ยังไม่ถึงวัน",
           "**↩️ ยกเลิกการลา** ถ้าเข้าวอร์ได้แล้ว",
+          "",
+          "ผลลัพธ์จะเห็นแค่คนที่กดเท่านั้น",
         ].join("\n"),
       },
     ],
@@ -156,7 +158,6 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
   if (!leaves) return { response: msg("ระบบลาวอร์ยังไม่พร้อมใช้งาน") };
   const guildId = i.guild_id!;
   const userId = i.member!.user!.id;
-  const channelId = i.channel_id;
   const id = i.data?.custom_id ?? "";
   const today = thaiToday(now(d));
 
@@ -184,10 +185,7 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
           async () => {
             await leaves.add(guildId, userId, dates, "");
             const when = dates.map(thaiDate).join(", ");
-            const posted = await notify(d, channelId, `🙋 ${await displayName(d, guildId, userId)} ลาวอร์ **${when}**`);
-            return {
-              content: `บันทึกการลาแล้ว ✅ ${when}` + (posted ? "" : "\n⚠️ แจ้งในช่องไม่ได้ ตรวจว่าบอทมีสิทธิ์ Send Messages ในช่องนี้"),
-            };
+            return { content: `บันทึกการลาแล้ว ✅ ${when}\nดูรายชื่อคนลาได้ที่ปุ่ม 📋 ใครลาบ้าง` };
           },
           { update: true },
         );
@@ -226,7 +224,6 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
             const removed = (await leaves.remove(guildId, userId, dates)).sort();
             if (!removed.length) return { content: "ไม่มีการลาให้ยกเลิก" };
             const when = removed.map(thaiDate).join(", ");
-            await notify(d, channelId, `↩️ ${await displayName(d, guildId, userId)} ยกเลิกการลาวอร์ **${when}** เข้าวอร์ได้แล้ว`);
             return { content: `ยกเลิกการลาแล้ว ✅ ${when}` };
           },
           { update: true },
@@ -236,16 +233,4 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
   }
 
   return { response: msg("ปุ่มนี้เก่าแล้ว ลองกดใหม่อีกครั้ง") };
-}
-
-/** Post a notice in the leave channel, without pinging anyone. */
-async function notify(d: Deps, channelId: string | undefined, content: string): Promise<boolean> {
-  if (!channelId) return false;
-  try {
-    await d.discord.createMessage(channelId, { content, allowed_mentions: { parse: [] } });
-    return true;
-  } catch (e) {
-    console.error("posting leave notice failed", channelId, e);
-    return false;
-  }
 }

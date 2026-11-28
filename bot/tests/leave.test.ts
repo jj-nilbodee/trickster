@@ -87,9 +87,7 @@ group("war leave panel", () => {
     const done = await run(deps, component("leave:dates", ["2026-12-05", "2026-11-29", "2026-11-01", "2026-12-01"]));
     expect(done.response).toEqual({ type: 6 }); // no form: saved straight away
     expect(leaves.rows.map((r) => r.war_date)).toEqual(["2026-11-29", "2026-12-05"]); // past day and weekday dropped
-    expect(posted[0].channel).toBe("leave-ch");
-    expect(posted[0].message.content).toBe("🙋 🔮 **Mingo** (<@u1>) ลาวอร์ **อาทิตย์ 29 พ.ย., เสาร์ 5 ธ.ค.**");
-    expect(posted[0].message.allowed_mentions).toEqual({ parse: [] });
+    expect(posted).toHaveLength(0); // nothing posted in the channel
     expect(replies[0].content).toContain("บันทึกการลาแล้ว");
   });
 
@@ -117,6 +115,7 @@ group("war leave panel", () => {
     const h = await run(deps, component("leave:undo", ["2026-11-30"]));
     expect(h.response).toEqual({ type: 6 });
     expect(leaves.rows.map((r) => r.war_date)).toEqual(["2026-11-29"]);
-    expect(posted[0].message.content).toContain("ยกเลิกการลาวอร์ **จันทร์ 30 พ.ย.**");
+    expect(replies[2].content).toContain("ยกเลิกการลาแล้ว ✅ จันทร์ 30 พ.ย.");
+    expect(posted).toHaveLength(0);
   });
 });

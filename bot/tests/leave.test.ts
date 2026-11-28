@@ -80,9 +80,9 @@ group("war leave panel", () => {
     expect(step1.data.flags).toBe(EPHEMERAL);
     const menu = step1.data.components[0].components[0];
     expect(menu.options[0]).toEqual({ label: "เสาร์ 28 พ.ย.", value: "2026-11-28" });
-    expect(menu.options).toHaveLength(8);
-    expect(menu.options.map((o: any) => o.label.split(" ")[0])).toEqual(Array(4).fill(["เสาร์", "อาทิตย์"]).flat());
-    expect(menu.max_values).toBe(8);
+    expect(menu.options).toHaveLength(4);
+    expect(menu.options.map((o: any) => o.label.split(" ")[0])).toEqual(Array(2).fill(["เสาร์", "อาทิตย์"]).flat());
+    expect(menu.max_values).toBe(4);
 
     const step2: any = (await handleInteraction(component("leave:dates", ["2026-12-05", "2026-11-29", "2026-11-01", "2026-12-01"]) as any, deps)).response;
     expect(step2.type).toBe(9);

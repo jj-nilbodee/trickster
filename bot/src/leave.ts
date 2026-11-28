@@ -58,7 +58,7 @@ const DAYS = ["อาทิตย์", "จันทร์", "อังคาร
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 /** Guild war is on Saturdays and Sundays; the menu offers this many of those days, from today on. */
 const WAR_DAYS = new Set([6, 0]);
-export const WAR_DAYS_AHEAD = 8;
+export const WAR_DAYS_AHEAD = 4; // two weekends
 const MAX_PICK = WAR_DAYS_AHEAD;
 
 /** Today's date in Thailand as YYYY-MM-DD. */

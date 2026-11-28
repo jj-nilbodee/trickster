@@ -7,6 +7,7 @@ import { SupabaseStore } from "../src/db.js";
 import { DiscordRest, verifySignature } from "../src/discord.js";
 import { linkKey, signLink } from "../src/partylink.js";
 import { SupabaseNewsStore, fetchNews } from "../src/news.js";
+import { SupabaseLeaveStore } from "../src/leave.js";
 
 function env(name: string): string {
   const v = process.env[name];
@@ -24,6 +25,7 @@ function getDeps(origin: string) {
       // The page lives on the same site Discord calls, e.g. https://trickster-guild-bot.vercel.app/party
       news: new SupabaseNewsStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       fetchNews: () => fetchNews(),
+      leaves: new SupabaseLeaveStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       partyUrl: (c) => `${process.env.PUBLIC_URL || origin}/party?t=${signLink(key, c)}`,
     };
   }

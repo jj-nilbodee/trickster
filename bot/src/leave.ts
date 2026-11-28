@@ -56,9 +56,10 @@ export class SupabaseLeaveStore implements LeaveStore {
 
 const DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
 const MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-/** How many days ahead the menu offers, and how many can be picked at once. */
-export const DAYS_AHEAD = 14;
-const MAX_PICK = 7;
+/** Guild war is on Saturdays and Sundays; the menu offers this many of those days, from today on. */
+const WAR_DAYS = new Set([6, 0]);
+export const WAR_DAYS_AHEAD = 8;
+const MAX_PICK = WAR_DAYS_AHEAD;
 
 /** Today's date in Thailand as YYYY-MM-DD. */
 export function thaiToday(now: Date): string {
@@ -75,6 +76,15 @@ function addDays(date: string, n: number): string {
 export function thaiDate(date: string): string {
   const d = new Date(date + "T00:00:00Z");
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+const isWarDay = (date: string) => WAR_DAYS.has(new Date(date + "T00:00:00Z").getUTCDay());
+
+/** The next war days (Sat/Sun), starting today if today is one. */
+export function upcomingWarDays(today: string, count = WAR_DAYS_AHEAD): string[] {
+  const out: string[] = [];
+  for (let n = 0; out.length < count; n++) if (isWarDay(addDays(today, n))) out.push(addDays(today, n));
+  return out;
 }
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -100,7 +110,7 @@ export function leavePanelMessage() {
         title: "🏳️ ลาวอร์กิลด์",
         color: 0xe67e22,
         description: [
-          "**🙋 ลาวอร์** เลือกวันที่ไม่ได้เข้าวอร์ (เลือกได้หลายวัน) แล้วใส่เหตุผล บอทจะแจ้งในช่องนี้",
+          "**🙋 ลาวอร์** เลือกวันวอร์ (เสาร์/อาทิตย์) ที่ไม่ได้เข้า (เลือกได้หลายวัน) แล้วใส่เหตุผล บอทจะแจ้งในช่องนี้",
           "**📋 ใครลาบ้าง** ดูรายชื่อคนที่ลาวอร์ที่ยังไม่ถึงวัน",
           "**↩️ ยกเลิกการลา** ถ้าเข้าวอร์ได้แล้ว",
         ].join("\n"),
@@ -158,12 +168,12 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
   if (i.type === InteractionType.MESSAGE_COMPONENT) {
     switch (id) {
       case "leave:open": {
-        const dates = Array.from({ length: DAYS_AHEAD }, (_, n) => addDays(today, n));
+        const dates = upcomingWarDays(today);
         return {
           response: {
             type: ResponseType.MESSAGE,
             data: {
-              content: `**ขั้นที่ 1/2** เลือกวันที่จะลาวอร์ (ได้สูงสุด ${MAX_PICK} วัน)`,
+              content: "**ขั้นที่ 1/2** เลือกวันวอร์ที่จะลา (เสาร์/อาทิตย์ เลือกได้หลายวัน)",
               flags: EPHEMERAL,
               components: [dateSelect("leave:dates", "เลือกวันที่ลา", dates, MAX_PICK)],
             },
@@ -171,7 +181,7 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
         };
       }
       case "leave:dates": {
-        const dates = (i.data?.values ?? []).filter((v) => isDate(v) && v >= today).sort();
+        const dates = (i.data?.values ?? []).filter((v) => isDate(v) && isWarDay(v) && v >= today).sort();
         if (!dates.length) return { response: msg("เลือกวันใหม่อีกครั้ง") };
         return {
           response: {
@@ -243,7 +253,7 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
   }
 
   if (i.type === InteractionType.MODAL_SUBMIT && id.startsWith("modal:leave:")) {
-    const dates = unpack(id.slice("modal:leave:".length)).filter((v) => v >= today);
+    const dates = unpack(id.slice("modal:leave:".length)).filter((v) => isWarDay(v) && v >= today);
     const reason = (field(i, "reason") ?? "").trim().replace(/\s+/g, " ");
     if (!dates.length) return { response: msg("วันที่เลือกผ่านไปแล้ว กดลาวอร์ใหม่อีกครั้ง") };
     if (!reason) return { response: msg("ต้องใส่เหตุผล") };

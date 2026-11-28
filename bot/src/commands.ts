@@ -15,6 +15,7 @@ import {
   type Interaction,
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
+import { handleLeave, leavePanelMessage } from "./leave.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -96,9 +97,21 @@ export const COMMANDS = [
   },
   {
     name: "panel",
-    description: "ตั้งแผงปุ่มลงทะเบียนถาวรในช่องนี้ (สำหรับแอดมิน)",
+    description: "ตั้งแผงปุ่มถาวรในช่องนี้ ลงทะเบียนหรือลาวอร์ (สำหรับแอดมิน)",
     ...GUILD_ONLY,
     default_member_permissions: String(1 << 5), // Manage Server
+    options: [
+      {
+        type: STRING,
+        name: "type",
+        description: "แผงแบบไหน (ว่างไว้ = ลงทะเบียน)",
+        required: false,
+        choices: [
+          { name: "ลงทะเบียน", value: "register" },
+          { name: "ลาวอร์", value: "leave" },
+        ],
+      },
+    ],
   },
   {
     name: "unregister",
@@ -128,7 +141,11 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
   }
   if (!i.data) return { response: msg("ไม่รู้จักคำสั่งนี้") };
   if (!i.guild_id || !i.member?.user) return { response: msg("ใช้คำสั่งนี้ได้ในเซิร์ฟเวอร์เท่านั้น") };
-  if (i.type === InteractionType.MESSAGE_COMPONENT || i.type === InteractionType.MODAL_SUBMIT) return handlePanel(i, d);
+  if (i.type === InteractionType.MESSAGE_COMPONENT || i.type === InteractionType.MODAL_SUBMIT) {
+    const cid = i.data.custom_id ?? "";
+    if (cid.startsWith("leave:") || cid.startsWith("modal:leave:")) return handleLeave(i, d);
+    return handlePanel(i, d);
+  }
   if (i.type !== InteractionType.APPLICATION_COMMAND) return { response: msg("ไม่รู้จักคำสั่งนี้") };
 
   const guildId = i.guild_id;
@@ -159,9 +176,11 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       return { response: partyLinkResponse(d, i) };
     case "panel": {
       const channelId = i.channel_id!;
+      const leave = opt<string>("type") === "leave";
       return deferred(i, d, async () => {
-        await d.discord.createMessage(channelId, panelMessage());
-        return { content: "ตั้งแผงปุ่มแล้ว ✅ ถ้าอยากย้ายช่อง ลบข้อความเดิมแล้วใช้ /panel ในช่องใหม่" };
+        await d.discord.createMessage(channelId, leave ? leavePanelMessage() : panelMessage());
+        const again = leave ? "/panel type:ลาวอร์" : "/panel";
+        return { content: `ตั้งแผงปุ่ม${leave ? "ลาวอร์" : ""}แล้ว ✅ ถ้าอยากย้ายช่อง ลบข้อความเดิมแล้วใช้ ${again} ในช่องใหม่` };
       });
     }
     case "unregister": {

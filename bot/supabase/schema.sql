@@ -74,3 +74,16 @@ create table if not exists public.party_dummies (
 );
 create index if not exists party_dummies_guild on public.party_dummies (guild_id, created_at);
 alter table public.party_dummies enable row level security;
+
+
+-- Guild war leave (ลาวอร์): one row per member per war day they'll miss
+create table if not exists public.war_leaves (
+  guild_id   text        not null,
+  user_id    text        not null,
+  war_date   date        not null,          -- Thai date of the war
+  reason     text        not null default '',
+  created_at timestamptz not null default now(),
+  primary key (guild_id, user_id, war_date)
+);
+create index if not exists war_leaves_guild_date on public.war_leaves (guild_id, war_date);
+alter table public.war_leaves enable row level security;

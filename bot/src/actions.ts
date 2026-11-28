@@ -4,6 +4,7 @@ import { NameTaken, type Member, type Store } from "./db.js";
 import { LINK_HOURS } from "./partylink.js";
 import { newsMessage, type NewsItem, type NewsStore } from "./news.js";
 import { DiscordError, EPHEMERAL, ResponseType, type DiscordApi } from "./discord.js";
+import type { LeaveStore } from "./leave.js";
 
 export interface Deps {
   store: Store;
@@ -13,6 +14,10 @@ export interface Deps {
   /** Where news from playtrickster.com goes. Missing in tests that don't need it. */
   news?: NewsStore;
   fetchNews?: () => Promise<NewsItem[]>;
+  /** Guild war leave (ลาวอร์). Missing in tests that don't need it. */
+  leaves?: LeaveStore;
+  /** Current time; tests set it. */
+  now?: () => Date;
 }
 
 export interface Handled {
@@ -49,6 +54,7 @@ export interface Interaction {
 export interface Reply {
   content: string;
   embeds?: object[];
+  components?: object[];
 }
 
 export const msg = (content: string, ephemeral = true) => ({
@@ -67,7 +73,7 @@ export function deferred(
     d.discord.editReply(i.application_id, i.token, {
       content: r.content,
       embeds: r.embeds ?? [],
-      components: [],
+      components: r.components ?? [],
       allowed_mentions: { parse: [] },
     });
   return {

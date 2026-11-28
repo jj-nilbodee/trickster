@@ -1,5 +1,5 @@
 // Guild war leave (ลาวอร์): a second button panel, posted by an admin with /panel type:leave in its own channel.
-// Members pick the war days they'll miss, give a reason, and the bot posts a notice in that channel.
+// Members pick the war days they'll miss and the bot posts a notice in that channel.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
 import { deferred, msg, type Deps, type Handled, type Interaction } from "./actions.js";
@@ -14,7 +14,7 @@ export interface Leave {
 }
 
 export interface LeaveStore {
-  /** Save leaves for these dates (a date already taken by this member gets the new reason). */
+  /** Save leaves for these dates (reason is kept for old rows; the panel no longer asks for one). */
   add(guildId: string, userId: string, dates: string[], reason: string): Promise<void>;
   /** Remove this member's leaves for these dates; returns the dates that were removed. */
   remove(guildId: string, userId: string, dates: string[]): Promise<string[]>;
@@ -88,20 +88,15 @@ export function upcomingWarDays(today: string, count = WAR_DAYS_AHEAD): string[]
 }
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
-// custom_id is limited to 100 characters, so dates travel as YYYYMMDD
-const pack = (dates: string[]) => dates.map((d) => d.replaceAll("-", "")).join(",");
-const unpack = (s: string) => s.split(",").map((d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`).filter(isDate);
 
 // ---------- Messages ----------
 
 const ACTION_ROW = 1,
   BUTTON = 2,
-  STRING_SELECT = 3,
-  TEXT_INPUT = 4;
+  STRING_SELECT = 3;
 const PRIMARY = 1,
   SECONDARY = 2,
   DANGER = 4;
-const PARAGRAPH = 2;
 
 export function leavePanelMessage() {
   return {
@@ -110,7 +105,7 @@ export function leavePanelMessage() {
         title: "🏳️ ลาวอร์กิลด์",
         color: 0xe67e22,
         description: [
-          "**🙋 ลาวอร์** เลือกวันวอร์ (เสาร์/อาทิตย์) ที่ไม่ได้เข้า (เลือกได้หลายวัน) แล้วใส่เหตุผล บอทจะแจ้งในช่องนี้",
+          "**🙋 ลาวอร์** เลือกวันวอร์ (เสาร์/อาทิตย์) ที่ไม่ได้เข้า (เลือกได้หลายวัน) บอทจะแจ้งในช่องนี้",
           "**📋 ใครลาบ้าง** ดูรายชื่อคนที่ลาวอร์ที่ยังไม่ถึงวัน",
           "**↩️ ยกเลิกการลา** ถ้าเข้าวอร์ได้แล้ว",
         ].join("\n"),
@@ -173,7 +168,7 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
           response: {
             type: ResponseType.MESSAGE,
             data: {
-              content: "**ขั้นที่ 1/2** เลือกวันวอร์ที่จะลา (เสาร์/อาทิตย์ เลือกได้หลายวัน)",
+              content: "เลือกวันวอร์ที่จะลา (เสาร์/อาทิตย์ เลือกได้หลายวัน)",
               flags: EPHEMERAL,
               components: [dateSelect("leave:dates", "เลือกวันที่ลา", dates, MAX_PICK)],
             },
@@ -183,31 +178,19 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
       case "leave:dates": {
         const dates = (i.data?.values ?? []).filter((v) => isDate(v) && isWarDay(v) && v >= today).sort();
         if (!dates.length) return { response: msg("เลือกวันใหม่อีกครั้ง") };
-        return {
-          response: {
-            type: ResponseType.MODAL,
-            data: {
-              custom_id: `modal:leave:${pack(dates)}`,
-              title: "ขั้นที่ 2/2 ลาวอร์",
-              components: [
-                {
-                  type: ACTION_ROW,
-                  components: [
-                    {
-                      type: TEXT_INPUT,
-                      custom_id: "reason",
-                      label: "เหตุผล",
-                      style: PARAGRAPH,
-                      required: true,
-                      max_length: 200,
-                      placeholder: "เช่น ติดงาน ไปต่างจังหวัด เน็ตมีปัญหา",
-                    },
-                  ],
-                },
-              ],
-            },
+        return deferred(
+          i,
+          d,
+          async () => {
+            await leaves.add(guildId, userId, dates, "");
+            const when = dates.map(thaiDate).join(", ");
+            const posted = await notify(d, channelId, `🙋 ${await displayName(d, guildId, userId)} ลาวอร์ **${when}**`);
+            return {
+              content: `บันทึกการลาแล้ว ✅ ${when}` + (posted ? "" : "\n⚠️ แจ้งในช่องไม่ได้ ตรวจว่าบอทมีสิทธิ์ Send Messages ในช่องนี้"),
+            };
           },
-        };
+          { update: true },
+        );
       }
       case "leave:list":
         return deferred(i, d, async () => {
@@ -217,7 +200,7 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
           for (const l of all) byDate.set(l.war_date, [...(byDate.get(l.war_date) ?? []), l]);
           const fields = [];
           for (const [date, ls] of [...byDate].slice(0, 25)) {
-            const lines = await Promise.all(ls.map(async (l) => `${await displayName(d, guildId, l.user_id)} · ${l.reason}`));
+            const lines = await Promise.all(ls.map(async (l) => `${await displayName(d, guildId, l.user_id)}${l.reason ? ` · ${l.reason}` : ""}`));
             let value = lines.join("\n");
             if (value.length > 1024) value = value.slice(0, 1000).replace(/\n[^\n]*$/, "") + "\n…";
             fields.push({ name: `${thaiDate(date)} (${ls.length} คน)`, value });
@@ -252,26 +235,6 @@ export async function handleLeave(i: Interaction, d: Deps): Promise<Handled> {
     }
   }
 
-  if (i.type === InteractionType.MODAL_SUBMIT && id.startsWith("modal:leave:")) {
-    const dates = unpack(id.slice("modal:leave:".length)).filter((v) => isWarDay(v) && v >= today);
-    const reason = (field(i, "reason") ?? "").trim().replace(/\s+/g, " ");
-    if (!dates.length) return { response: msg("วันที่เลือกผ่านไปแล้ว กดลาวอร์ใหม่อีกครั้ง") };
-    if (!reason) return { response: msg("ต้องใส่เหตุผล") };
-    return deferred(
-      i,
-      d,
-      async () => {
-        await leaves.add(guildId, userId, dates, reason);
-        const when = dates.map(thaiDate).join(", ");
-        const posted = await notify(d, channelId, `🙋 ${await displayName(d, guildId, userId)} ลาวอร์ **${when}**\nเหตุผล: ${reason}`);
-        return {
-          content: `บันทึกการลาแล้ว ✅ ${when}` + (posted ? "" : "\n⚠️ แจ้งในช่องไม่ได้ ตรวจว่าบอทมีสิทธิ์ Send Messages ในช่องนี้"),
-        };
-      },
-      { update: true },
-    );
-  }
-
   return { response: msg("ปุ่มนี้เก่าแล้ว ลองกดใหม่อีกครั้ง") };
 }
 
@@ -285,9 +248,4 @@ async function notify(d: Deps, channelId: string | undefined, content: string): 
     console.error("posting leave notice failed", channelId, e);
     return false;
   }
-}
-
-function field(i: Interaction, id: string): string | undefined {
-  for (const row of i.data?.components ?? []) for (const c of row.components) if (c.custom_id === id) return c.value;
-  return undefined;
 }

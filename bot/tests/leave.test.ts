@@ -74,50 +74,37 @@ group("war leave panel", () => {
     expect(thaiDate("2026-11-29")).toBe("อาทิตย์ 29 พ.ย.");
   });
 
-  it("pick days > reason > saved and announced", async () => {
+  it("pick days > saved and announced", async () => {
     const { deps, posted, replies, leaves } = setup();
     const step1: any = (await handleInteraction(component("leave:open") as any, deps)).response;
     expect(step1.data.flags).toBe(EPHEMERAL);
     const menu = step1.data.components[0].components[0];
     expect(menu.options[0]).toEqual({ label: "เสาร์ 28 พ.ย.", value: "2026-11-28" });
     expect(menu.options).toHaveLength(4);
-    expect(menu.options.map((o: any) => o.label.split(" ")[0])).toEqual(Array(2).fill(["เสาร์", "อาทิตย์"]).flat());
+    expect(menu.options.map((o: any) => o.label.split(" ")[0])).toEqual(["เสาร์", "อาทิตย์", "เสาร์", "อาทิตย์"]);
     expect(menu.max_values).toBe(4);
 
-    const step2: any = (await handleInteraction(component("leave:dates", ["2026-12-05", "2026-11-29", "2026-11-01", "2026-12-01"]) as any, deps)).response;
-    expect(step2.type).toBe(9);
-    expect(step2.data.custom_id).toBe("modal:leave:20261129,20261205"); // past day and weekday dropped, sorted
-    expect(step2.data.custom_id.length).toBeLessThanOrEqual(100);
-
-    const done = await run(deps, modal(step2.data.custom_id, { reason: "  ติดงาน  " }));
-    expect(done.response).toEqual({ type: 6 });
-    expect(leaves.rows.map((r) => [r.war_date, r.reason])).toEqual([["2026-11-29", "ติดงาน"], ["2026-12-05", "ติดงาน"]]);
+    const done = await run(deps, component("leave:dates", ["2026-12-05", "2026-11-29", "2026-11-01", "2026-12-01"]));
+    expect(done.response).toEqual({ type: 6 }); // no form: saved straight away
+    expect(leaves.rows.map((r) => r.war_date)).toEqual(["2026-11-29", "2026-12-05"]); // past day and weekday dropped
     expect(posted[0].channel).toBe("leave-ch");
-    expect(posted[0].message.content).toContain("**Mingo**");
-    expect(posted[0].message.content).toContain("อาทิตย์ 29 พ.ย., เสาร์ 5 ธ.ค.");
+    expect(posted[0].message.content).toBe("🙋 🔮 **Mingo** (<@u1>) ลาวอร์ **อาทิตย์ 29 พ.ย., เสาร์ 5 ธ.ค.**");
     expect(posted[0].message.allowed_mentions).toEqual({ parse: [] });
     expect(replies[0].content).toContain("บันทึกการลาแล้ว");
-  });
-
-  it("requires a reason", async () => {
-    const { deps, leaves } = setup();
-    const h: any = await handleInteraction(modal("modal:leave:20261129", { reason: " " }) as any, deps);
-    expect(h.response.data.content).toContain("ต้องใส่เหตุผล");
-    expect(leaves.rows).toHaveLength(0);
   });
 
   it("lists upcoming leaves by day", async () => {
     const { deps, replies, leaves } = setup();
     await run(deps, component("leave:list"));
     expect(replies[0].content).toContain("ยังไม่มีใคร");
-    await leaves.add("g1", "u1", ["2026-11-29"], "ติดงาน");
+    await leaves.add("g1", "u1", ["2026-11-29"], "");
     await leaves.add("g1", "u2", ["2026-11-29", "2026-11-30"], "ป่วย");
     await leaves.add("g1", "u3", ["2026-11-20"], "old");
     await run(deps, component("leave:list"));
     const fields = replies[1].embeds[0].fields;
     expect(fields.map((f: any) => f.name)).toEqual(["อาทิตย์ 29 พ.ย. (2 คน)", "จันทร์ 30 พ.ย. (1 คน)"]);
-    expect(fields[0].value).toContain("**Mingo** (<@u1>) · ติดงาน");
-    expect(fields[0].value).toContain("<@u2> · ป่วย"); // not registered: mention only
+    expect(fields[0].value).toContain("**Mingo** (<@u1>)\n");
+    expect(fields[0].value).toContain("<@u2> · ป่วย"); // not registered: mention only; old rows keep their reason
   });
 
   it("cancels a leave", async () => {

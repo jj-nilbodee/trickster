@@ -143,7 +143,7 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
   if (!i.guild_id || !i.member?.user) return { response: msg("ใช้คำสั่งนี้ได้ในเซิร์ฟเวอร์เท่านั้น") };
   if (i.type === InteractionType.MESSAGE_COMPONENT || i.type === InteractionType.MODAL_SUBMIT) {
     const cid = i.data.custom_id ?? "";
-    if (cid.startsWith("leave:") || cid.startsWith("modal:leave:")) return handleLeave(i, d);
+    if (cid.startsWith("leave:")) return handleLeave(i, d);
     return handlePanel(i, d);
   }
   if (i.type !== InteractionType.APPLICATION_COMMAND) return { response: msg("ไม่รู้จักคำสั่งนี้") };

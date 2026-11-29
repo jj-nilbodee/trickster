@@ -9,6 +9,7 @@ const guides = [
   ['แมพเก็บเลเวล', '/leveling-maps'],
   ['คำนวณ EXP', '/exp-calculator'],
   ['บอส', '/bosses'],
+  ['บอสรุ่นใหม่', '/new-bosses'],
   ['Guardian', '/guardian'],
   ['สเตตัส', '/stats'],
   ['ฐานข้อมูลอุปกรณ์', '/equipment'],

@@ -15,7 +15,7 @@ daily: false
 
 # บอส
 
-<p class="lead">บอสประจำโซนทั้ง 10 ตัว ทางเข้า ของที่ต้องใช้ ด่านทดสอบก่อนถึงห้องบอส และยูนีคที่ดรอป เรียงตามเลเวลบอส</p>
+<p class="lead">บอสประจำโซนทั้ง 10 ตัว ทางเข้า ของที่ต้องใช้ ด่านทดสอบก่อนถึงห้องบอส และยูนีคที่ดรอป เรียงตามเลเวลบอส · บอส Tartarus (Koiosu, True Kronos), บอส Requiem ในหอ, Ed และ Master Mong อยู่ที่หน้า <a href="new-bosses.html">บอสรุ่นใหม่</a></p>
 
 </header>
 
@@ -147,7 +147,7 @@ daily: false
 
 <ul class="notes">
 <li><b>Predator</b> (Lv 666, Seabed Dungeon 5 - The Abyss): วิกิบอกว่ายังไม่กลับมาหลังแพตช์ปรับ Ghost Blue บล็อกเก่าบอกว่าต้องใช้ โซ่ตรวน กับ ยาพิษเหลวสีน้ำเงิน และเกิดใหม่ทุก 60 นาที</li>
-<li><b>Master Monk</b> (Coral Beach): มีแต่ในบล็อก บอกว่าเข้าผ่าน Kong Kong ลิงขี้ขโมยในถ้ำระหว่าง Coral Beach กับทางเข้า Desert Beach ใช้เขา Addax × 3 และเข้าได้ถึง Lv 30 วิกิไม่มีหน้านี้ จึงยังยืนยันไม่ได้</li>
+<li><b>Master Monk</b> (Coral Beach): บล็อกเรียกว่า Master Monk ในวิกิคือ <b>Master Mong</b> เข้าผ่าน Monkey T ในถ้ำ Dark Cave ด้วย Addax's Horn × 3 ตรงกับบล็อก ดูรายละเอียดที่หน้า <a href="new-bosses.html#mong">บอสรุ่นใหม่</a></li>
 </ul>
 
 </section>

@@ -34,6 +34,8 @@
 .dark .pg:is([data-page="story-quest"],[data-page^="episode-"]) { --surface:#1e1a14; --fg:#efe7d8; --muted:#b2a68f; --line:#3a3226; --accent:#e9c27a; --ghost:#93bdf2; --chip:#2a241b }
 .pg[data-page="bosses"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#9a3412; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="bosses"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f4a37a; --done:#7fd19b; --warn:#f0b35a }
+.pg[data-page="new-bosses"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#7a2f8a; --done:#2f7a4a; --warn:#9a5b00 }
+.dark .pg[data-page="new-bosses"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#e6a3f0; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="guardian"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#0f766e; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="guardian"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#7fd3c4; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="equipment"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#8a4b12; --done:#2f7a4a; --warn:#9a5b00 }

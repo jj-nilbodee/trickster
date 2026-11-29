@@ -10,7 +10,7 @@ type Item = {
   n: string; f: string; t: string; tt?: string[]; lv?: number; r?: number; sl?: [number, number]; c?: string[]
   s?: Record<string, number>; rg?: Record<string, [number, number]>; ea?: Record<string, number>; er?: Record<string, number>
   ref?: string; tmp?: 1; tr?: 1; bk?: 1; se?: 1; d?: number; wt?: number; src?: string[]; fl?: string[]
-  ln?: string; gun?: 1; i?: string; u?: string; o?: string; ds?: string
+  ln?: string; gun?: 1; w?: string; i?: string; u?: string; o?: string; ds?: string
 }
 
 const TYPES: [string, string, string][] = [
@@ -47,13 +47,15 @@ const COMPS: [string, string][] = [
 ]
 const COMP_NAME = Object.fromEntries(COMPS)
 const SOURCES: [string, string][] = [
-  ['ingame', 'ของในเกม'], ['drop', 'ดรอปจากมอน'], ['quest', 'รางวัลเควส'], ['shop', 'ร้าน NPC'], ['exchange', 'แลกได้'],
-  ['box', 'จากกล่อง'], ['event', 'อีเวนต์'], ['myshop', 'MyShop'], ['gacha', 'กาชา'], ['egg', 'Egg Shop'], ['4g', '4G'], ['unique', 'Unique'],
+  ['ingame', 'ของในเกม'], ['boss', 'ดรอปจากบอส'], ['drop', 'ดรอปจากมอน'], ['quest', 'รางวัลเควส'], ['shop', 'ร้าน NPC'], ['exchange', 'แลกได้'],
+  ['box', 'จากกล่อง'], ['event', 'อีเวนต์'], ['myshop', 'MyShop'], ['gacha', 'กาชา'], ['egg', 'Egg Shop'], ['4g', '4G'], ['unique', 'Unique'], ['fandom', 'ข้อมูลจาก oto.fandom'],
 ]
 const SRC_NAME = Object.fromEntries(SOURCES)
 const SORTS: [string, string][] = [['lv', 'เลเวล'], ['n', 'ชื่อ'], ['r', 'ดาว'], ['sl', 'ช่องผสม'], ...STATS.map(([k]) => [k, k] as [string, string])]
 const PAGE = 60
 const WIKI = 'https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/'
+const FANDOM = 'https://oto.fandom.com/wiki/'
+const wikiLink = (it: Item) => it.w === 'fandom' ? FANDOM + encodeURIComponent(it.f) : WIKI + encodeURIComponent(it.f).replace(/%2C/g, ',') + '.html'
 
 const items = ref<Item[] | null>(null)
 const failed = ref(false)
@@ -312,7 +314,7 @@ onMounted(async () => {
                   <div v-if="it.src?.length"><dt>ประเภทที่มา</dt><dd>{{ it.src.map(s => SRC_NAME[s] || s).join(', ') }}</dd></div>
                   <div><dt>อื่นๆ</dt><dd>{{ it.tr ? 'เทรดได้' : 'เทรดไม่ได้' }} · {{ it.bk ? 'ฝากคลังได้' : 'ฝากคลังไม่ได้' }} · {{ it.se ? 'ขาย NPC ได้' : 'ขาย NPC ไม่ได้' }}<template v-if="it.wt != null"> · น้ำหนัก {{ fmt(it.wt) }}</template><template v-if="it.d"> · ใช้ได้ {{ it.d }} วัน</template><template v-if="it.fl?.includes('incomplete')"> · ข้อมูลในวิกิยังไม่ครบ</template></dd></div>
                 </dl>
-                <a :href="WIKI + encodeURIComponent(it.f).replace(/%2C/g, ',') + '.html'" target="_blank" rel="noopener">ดูหน้าวิกิ ggFTW ↗</a>
+                <a :href="wikiLink(it)" target="_blank" rel="noopener">{{ it.w === 'fandom' ? 'ดูหน้า oto.fandom ↗' : 'ดูหน้าวิกิ ggFTW ↗' }}</a>
               </div>
             </td>
           </tr>

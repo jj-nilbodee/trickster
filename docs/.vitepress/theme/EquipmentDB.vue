@@ -9,7 +9,7 @@ import { withBase } from 'vitepress'
 type Item = {
   n: string; f: string; t: string; tt?: string[]; lv?: number; r?: number; sl?: [number, number]; c?: string[]
   s?: Record<string, number>; rg?: Record<string, [number, number]>; ea?: Record<string, number>; er?: Record<string, number>
-  ref?: string; tmp?: 1; tr?: 1; d?: number; wt?: number; src?: string[]; fl?: string[]
+  ref?: string; tmp?: 1; tr?: 1; bk?: 1; se?: 1; d?: number; wt?: number; src?: string[]; fl?: string[]
   ln?: string; gun?: 1; i?: string; u?: string; o?: string; ds?: string
 }
 
@@ -82,7 +82,9 @@ const img = (f?: string) => (f ? withBase('/img/eq/' + f) : '')
 const fmt = (v: number) => v.toLocaleString('en-US')
 const stars = (r?: number) => (r == null ? '' : r === 0 ? '0★' : '★'.repeat(r))
 const slots = (it: Item) => (!it.sl ? '–' : it.sl[0] === it.sl[1] ? String(it.sl[0]) : `${it.sl[0]}–${it.sl[1]}`)
-const statLine = (it: Item) => STAT_KEYS.filter(k => it.s?.[k] != null).map(k => `${k} ${fmt(it.s![k])}`)
+// Some wiki pages give only the random range (min ~ max) and no base value; show the range then.
+const stat = (it: Item, k: string) => it.s?.[k] ?? it.rg?.[k]?.[1]
+const statLine = (it: Item) => STAT_KEYS.filter(k => stat(it, k) != null).map(k => it.s?.[k] != null ? `${k} ${fmt(it.s[k])}` : `${k} ${fmt(it.rg![k][0])}–${fmt(it.rg![k][1])}`)
 const rangeLine = (it: Item) => Object.entries(it.rg || {}).map(([k, [a, b]]) => `${k} ${fmt(a)}–${fmt(b)}`).join(' · ')
 const elemLine = (it: Item) => [
   ...Object.entries(it.ea || {}).map(([k, v]) => `ธาตุ${ELEM[k] || k} ${v}%`),
@@ -120,7 +122,7 @@ const filtered = computed(() => {
     if (lo >= 0 || hi < 1e9) { const lv = it.lv ?? 0; if (lv < lo || lv > hi) return false }
     if (ranks.value.length && (it.r == null || !ranks.value.includes(it.r))) return false
     if (comps.value.length && !comps.value.every(c => it.c?.includes(c))) return false
-    if (has.value.length && !has.value.every(k => (it.s?.[k] ?? 0) > 0)) return false
+    if (has.value.length && !has.value.every(k => (stat(it, k) ?? 0) > 0)) return false
     if (srcs.value.length && !srcs.value.some(s => it.src?.includes(s))) return false
     if (slotMin.value && (!it.sl || it.sl[1] < slotMin.value)) return false
     if (refine.value && !it.ref) return false
@@ -132,7 +134,7 @@ const filtered = computed(() => {
   })
   const k = sort.value
   const val = (it: Item): number | string =>
-    k === 'n' ? it.n.toLowerCase() : k === 'lv' ? it.lv ?? -1 : k === 'r' ? it.r ?? -1 : k === 'sl' ? (it.sl ? it.sl[1] : -1) : it.s?.[k] ?? -1
+    k === 'n' ? it.n.toLowerCase() : k === 'lv' ? it.lv ?? -1 : k === 'r' ? it.r ?? -1 : k === 'sl' ? (it.sl ? it.sl[1] : -1) : stat(it, k) ?? -1
   const dir = desc.value ? -1 : 1
   return out.slice().sort((a, b) => {
     const x = val(a), y = val(b)
@@ -308,7 +310,7 @@ onMounted(async () => {
                   <div v-if="it.u"><dt>ใช้ทำอะไร</dt><dd>{{ it.u }}</dd></div>
                   <div v-if="it.o"><dt>หาได้จาก</dt><dd>{{ it.o }}</dd></div>
                   <div v-if="it.src?.length"><dt>ประเภทที่มา</dt><dd>{{ it.src.map(s => SRC_NAME[s] || s).join(', ') }}</dd></div>
-                  <div><dt>อื่นๆ</dt><dd>{{ it.tr ? 'เทรดได้' : 'เทรดไม่ได้' }}<template v-if="it.wt != null"> · น้ำหนัก {{ fmt(it.wt) }}</template><template v-if="it.d"> · ใช้ได้ {{ it.d }} วัน</template><template v-if="it.fl?.includes('incomplete')"> · ข้อมูลในวิกิยังไม่ครบ</template></dd></div>
+                  <div><dt>อื่นๆ</dt><dd>{{ it.tr ? 'เทรดได้' : 'เทรดไม่ได้' }} · {{ it.bk ? 'ฝากคลังได้' : 'ฝากคลังไม่ได้' }} · {{ it.se ? 'ขาย NPC ได้' : 'ขาย NPC ไม่ได้' }}<template v-if="it.wt != null"> · น้ำหนัก {{ fmt(it.wt) }}</template><template v-if="it.d"> · ใช้ได้ {{ it.d }} วัน</template><template v-if="it.fl?.includes('incomplete')"> · ข้อมูลในวิกิยังไม่ครบ</template></dd></div>
                 </dl>
                 <a :href="WIKI + encodeURIComponent(it.f).replace(/%2C/g, ',') + '.html'" target="_blank" rel="noopener">ดูหน้าวิกิ ggFTW ↗</a>
               </div>

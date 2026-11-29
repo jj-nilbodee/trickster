@@ -47,7 +47,7 @@ const COMPS: [string, string][] = [
 ]
 const COMP_NAME = Object.fromEntries(COMPS)
 const SOURCES: [string, string][] = [
-  ['ingame', 'ของในเกม'], ['drop', 'ดรอปจากมอน'], ['quest', 'รางวัลเควส'], ['shop', 'ร้าน NPC'], ['exchange', 'แลกได้'],
+  ['ingame', 'ของในเกม'], ['boss', 'ดรอปจากบอส'], ['drop', 'ดรอปจากมอน'], ['quest', 'รางวัลเควส'], ['shop', 'ร้าน NPC'], ['exchange', 'แลกได้'],
   ['box', 'จากกล่อง'], ['event', 'อีเวนต์'], ['myshop', 'MyShop'], ['gacha', 'กาชา'], ['egg', 'Egg Shop'], ['4g', '4G'], ['unique', 'Unique'],
 ]
 const SRC_NAME = Object.fromEntries(SOURCES)

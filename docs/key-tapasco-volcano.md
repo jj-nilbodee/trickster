@@ -31,6 +31,7 @@ hiddenKey: "tapasco-hidden-v1"
 - Tapasco Sticker ได้จากเควสธรรมดา 14 เควส
 - เตรียม **Adventurer's Book** เล่มที่ได้จาก Techichi ไว้
 - คุยกับ Kochi ที่ Gate of Tapasco Volcano เพื่อเปิดวาร์ป
+- จะขึ้น Theme Spa ชั้น 4 (Lava Spa) ต้องไขคดีของ General Manager Penguin ให้จบก่อน ดู[เปิดทางขึ้นชั้น 4](#spa-4th-floor)
 
 </section>
 
@@ -169,6 +170,34 @@ hiddenKey: "tapasco-hidden-v1"
 </table></div>
 
 <p class="muted">แถว Absolute Ring เป็นการเดาจากหน้าไอเทม เพราะหน้าเควสขั้น 2 หายไป</p>
+
+</section>
+
+<section data-qt="key town">
+
+## เปิดทางขึ้น Theme Spa ชั้น 4 (Lava Spa) {#spa-4th-floor}
+
+ชั้น 4 ยังเข้าไม่ได้จนกว่าจะไขคดีของ **General Manager Penguin** จบ เควสเนื้อเรื่องชุดนี้ไม่ให้สติ๊กเกอร์ แต่ต้องทำเพื่อปลดล็อกเควสทั้งหมดบนชั้น 4 (General Granada, Vamp Lydia, Majordomo Felix, Queen Odinea, Giant Coolem, Burner (3)(4), Kristoffer J.) และไอเทมขุดอย่าง Tapasco Hot Sauce ที่ Chef Saporin ใช้
+
+<p class="note">ภาพรวม: รับเควสของ Penguin ค้างไว้ → เก็บหลักฐาน 3 ชิ้น (Threatening Letter, Doctor's Note, Al-Hauri's Towel) จากผู้ต้องสงสัย 3 คน → ส่งให้ Penguin → ถูกพาไป Employee Breakroom → คุยกับ Penguin อีกครั้ง (Case Solved) → ขึ้นชั้น 4 ได้</p>
+
+<div class="tbl"><table>
+<thead><tr><th>ทำแล้ว</th><th>เควส</th><th>รอบ</th><th>ที่อยู่</th><th>สิ่งที่ต้องทำ</th><th>ได้</th></tr></thead>
+<tbody>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf1" type="checkbox"/></td><td><span class="rec">1</span> General Manager Penguin - Theme Spa Case Investigation <b>(รับค้างไว้)</b><br/><span class="tag">Lv 235+</span></td><td class="n">1</td><td>Tapasco Theme Spa 1st Floor - Bath</td><td>รับเควสไว้ก่อน ยังส่งไม่ได้ ต้องใช้หลักฐาน 3 ชิ้นจากข้อ 3, 5 และ 8</td><td>ไม่มี (ส่งในข้อ 9)</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf2" type="checkbox"/></td><td><span class="rec">2</span> Al-Hauri - Victim's Testimony<br/><span class="tag">ต้องมีเควสข้อ 1 ค้างในสมุดเควส</span><br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Tapasco Theme Spa 1st Floor - Bath</td><td>ไปตรวจ Changing Room</td><td>ปลดล็อกข้อ 3</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf3" type="checkbox"/></td><td><span class="rec">3</span> Shopkeeper Laic - Witness' Testimony<br/><span class="tag">หลังผ่านข้อ 2</span><br/><span class="tag exp">EXP 7.17M</span></td><td class="n">5</td><td>Tapasco Theme Spa 2nd Floor - Flower Spa</td><td><img alt="" class="it" src="./assets/img/3901df543741.gif"/>Dog Chew Toy × 5 ← Disgruntled David (ทำให้ครบ 5 รอบ)</td><td>รอบ 5: <img alt="" class="it" src="./assets/img/21a045bf238c.gif"/>10,000 Galder Coupon, <img alt="" class="it" src="./assets/img/157070f9231e.gif"/>Laic Card</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf4" type="checkbox"/></td><td><span class="rec">4</span> Shopkeeper Laic - Suspect 1: Eliza Bath Story<br/><span class="tag">หลังผ่านข้อ 3</span><br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Tapasco Theme Spa 2nd Floor - Flower Spa</td><td>คุยกับ Eliza Bath</td><td><b>Threatening Letter</b> (หลักฐานชิ้น 1)</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf5" type="checkbox"/></td><td><span class="rec">5</span> Eliza Bath - Suspect 2: Leonardo's Story <b>(รับค้างไว้)</b><br/><span class="tag">หลังผ่านข้อ 4</span><br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Gate of Tapasco Theme Spa</td><td>รับจาก Eliza Bath แล้วไปคุยกับ Leonardo ที่ชั้น 3 (ทำข้อ 6 ระหว่างที่ยังค้างเควสนี้)</td><td><b>Doctor's Note</b> (หลักฐานชิ้น 2)</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf6" type="checkbox"/></td><td><span class="rec">6</span> Leonardo - Special Perfume<br/><span class="tag">ต้องมีเควสข้อ 5 ค้างในสมุดเควส</span><br/><span class="tag exp">EXP 7.17M</span></td><td class="n">5</td><td>Tapasco Theme Spa 3rd Floor - Herbs Spa</td><td><img alt="" class="it" src="./assets/img/4babb1550067.gif"/>Special Perfume × 5 ← Scrubber Darcy (ทำให้ครบ 5 รอบ)</td><td>รอบ 5: <img alt="" class="it" src="./assets/img/21a045bf238c.gif"/>10,000 Galder Coupon, <img alt="" class="it" src="./assets/img/c0d173567eb5.gif"/>Capsulmatic Coupon</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf7" type="checkbox"/></td><td><span class="rec">7</span> Leonardo - Suspect 3: Moresco's Story<br/><span class="tag">หลังผ่านข้อ 6</span><br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Tapasco Theme Spa 3rd Floor - Herbs Spa</td><td>คุยกับ Head Janitor Moresco</td><td>ปลดล็อกข้อ 8</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf8" type="checkbox"/></td><td><span class="rec">8</span> Head Janitor Moresco - Suspicious Storage Bin<br/><span class="tag">หลังผ่านข้อ 7</span><br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Tapasco Theme Spa 3rd Floor - Herbs Spa</td><td>ไปตรวจ Storage Bin</td><td><b>Al-Hauri's Towel</b> (หลักฐานชิ้น 3)</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf9" type="checkbox"/></td><td><span class="rec">9</span> ส่ง General Manager Penguin - Theme Spa Case Investigation<br/><span class="tag exp">EXP 4.78M</span></td><td class="n">1</td><td>Tapasco Theme Spa 1st Floor - Bath</td><td>ส่ง Threatening Letter + Doctor's Note + Al-Hauri's Towel</td><td>ถูกพาไป Theme Spa Employee Breakroom</td></tr>
+<tr class="pre-row"><td><input aria-label="ทำขั้นนี้ครบแล้ว" class="pre" id="sf10" type="checkbox"/></td><td><span class="rec">★</span> General Manager Penguin - Case Solved<br/><span class="tag">หลังผ่านข้อ 9</span><br/><span class="tag exp">EXP 9.56M</span></td><td class="n">1</td><td>Theme Spa Employee Breakroom</td><td>คุยกับ Penguin แล้วดูบทสนทนาระหว่างผู้ต้องสงสัยจนจบ</td><td><b>เปิดทางขึ้น Tapasco Theme Spa 4th Floor - Lava Spa</b> (ทางขึ้นอยู่ที่ชั้น 3)<br/><img alt="" class="it" src="./assets/img/21a045bf238c.gif"/>10,000 Galder Coupon × 10, <img alt="" class="it" src="./assets/img/c0d173567eb5.gif"/>Capsulmatic Coupon, <img alt="" class="it" src="./assets/img/cc4f5fa8d2fc.gif"/>Penguin Card</td></tr>
+</tbody>
+</table></div>
+
+<p class="muted">หลังจบ Case Solved แล้ว ประตู Employee Breakroom Door ที่ชั้น 2 จะพากลับเข้า Employee Breakroom ได้ · ที่มา: วิกิ ggFTW หน้า <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/General_Manager_Penguin_-_Case_Solved.html" rel="noopener" target="_blank">General Manager Penguin - Case Solved ↗</a> และ <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/General_Manager_Penguin_-_Theme_Spa_Case_Investigation.html" rel="noopener" target="_blank">Theme Spa Case Investigation ↗</a> ลำดับข้อ 5–6 เดาจากเงื่อนไขของเควส วิกิไม่ได้เขียนตรง ๆ</p>
 
 </section>
 

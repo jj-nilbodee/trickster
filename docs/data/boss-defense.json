@@ -1,0 +1,385 @@
+{
+ "source": "oto.fandom",
+ "bosses": [
+  {
+   "name": "Master Mong",
+   "lv": 25,
+   "dp": 234,
+   "md": 230,
+   "hv": 0,
+   "r": {
+    "phys": 2,
+    "magic": 12,
+    "gun": 1,
+    "fire": 11,
+    "water": 14,
+    "air": 11,
+    "soil": 11,
+    "elec": 11,
+    "light": 20,
+    "dark": 11
+   }
+  },
+  {
+   "name": "Tutankhamen",
+   "lv": 71,
+   "dp": 630,
+   "md": 626,
+   "hv": 2,
+   "r": {
+    "phys": 39,
+    "magic": 73,
+    "gun": 39,
+    "fire": 56,
+    "water": 56,
+    "air": 67,
+    "soil": 56,
+    "elec": 56,
+    "light": 73,
+    "dark": 56
+   }
+  },
+  {
+   "name": "Tombeth",
+   "lv": 120,
+   "dp": 1078,
+   "md": 1039,
+   "hv": 4,
+   "r": {
+    "phys": 52,
+    "magic": 69,
+    "gun": 39,
+    "fire": 52,
+    "water": 52,
+    "air": 63,
+    "soil": 69,
+    "elec": 52,
+    "light": 52,
+    "dark": 52
+   }
+  },
+  {
+   "name": "Captain Skull",
+   "lv": 152,
+   "dp": 1380,
+   "md": 1376,
+   "hv": 5,
+   "r": {
+    "phys": 76,
+    "magic": 46,
+    "gun": 76,
+    "fire": 46,
+    "water": 46,
+    "air": 46,
+    "soil": 46,
+    "elec": 46,
+    "light": 46,
+    "dark": 46
+   }
+  },
+  {
+   "name": "Requiem Grudge",
+   "lv": 194,
+   "dp": 1772,
+   "md": 1488,
+   "hv": 6,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 50,
+    "water": 50,
+    "air": 50,
+    "soil": 50,
+    "elec": 50,
+    "light": 50,
+    "dark": 50
+   }
+  },
+  {
+   "name": "Pirate King Karan",
+   "lv": 250,
+   "dp": 1772,
+   "md": 1768,
+   "hv": 6,
+   "r": {
+    "phys": 70,
+    "magic": 66,
+    "gun": 73,
+    "fire": 20,
+    "water": 77,
+    "air": 77,
+    "soil": 77,
+    "elec": 77,
+    "light": 73,
+    "dark": 66
+   }
+  },
+  {
+   "name": "Requiem Spirit",
+   "lv": 297,
+   "dp": 2438,
+   "md": 2194,
+   "hv": 8,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 50,
+    "water": 50,
+    "air": 50,
+    "soil": 50,
+    "elec": 50,
+    "light": 50,
+    "dark": 50
+   }
+  },
+  {
+   "name": "Mad Ray",
+   "lv": 302,
+   "dp": 2984,
+   "md": 1488,
+   "hv": 5,
+   "r": {
+    "phys": 30,
+    "magic": 30,
+    "gun": 80,
+    "fire": 80,
+    "water": 50,
+    "air": 80,
+    "soil": 80,
+    "elec": 80,
+    "light": 80,
+    "dark": 30
+   }
+  },
+  {
+   "name": "Count Blood",
+   "lv": 330,
+   "dp": 3104,
+   "md": 2900,
+   "hv": 10,
+   "r": {
+    "phys": 74,
+    "magic": 86,
+    "gun": 58,
+    "fire": 74,
+    "water": 74,
+    "air": 86,
+    "soil": 74,
+    "elec": 74,
+    "light": 74,
+    "dark": 86
+   }
+  },
+  {
+   "name": "Requiem Body",
+   "lv": 400,
+   "dp": 3104,
+   "md": 2900,
+   "hv": 10,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 70,
+    "water": 70,
+    "air": 70,
+    "soil": 70,
+    "elec": 70,
+    "light": 70,
+    "dark": 70
+   }
+  },
+  {
+   "name": "Tenter Lion",
+   "lv": 420,
+   "dp": 4004,
+   "md": 3800,
+   "hv": 12,
+   "r": {
+    "phys": 79,
+    "magic": 99,
+    "gun": 61,
+    "fire": 79,
+    "water": 87,
+    "air": 79,
+    "soil": 87,
+    "elec": 79,
+    "light": 79,
+    "dark": 79
+   }
+  },
+  {
+   "name": "Requiem Core",
+   "lv": 503,
+   "dp": 4004,
+   "md": 3800,
+   "hv": 13,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 70,
+    "water": 70,
+    "air": 70,
+    "soil": 70,
+    "elec": 70,
+    "light": 70,
+    "dark": 70
+   }
+  },
+  {
+   "name": "Queen Odinea",
+   "lv": 520,
+   "dp": 5004,
+   "md": 5000,
+   "hv": 14,
+   "r": {
+    "phys": 75,
+    "magic": 86,
+    "gun": 82,
+    "fire": 78,
+    "water": 86,
+    "air": 86,
+    "soil": 84,
+    "elec": 84,
+    "light": 84,
+    "dark": 84
+   }
+  },
+  {
+   "name": "Soki",
+   "lv": 630,
+   "dp": 5904,
+   "md": 5900,
+   "hv": 17,
+   "r": {
+    "phys": 87,
+    "magic": 67,
+    "gun": 87,
+    "fire": 82,
+    "water": 67,
+    "air": 67,
+    "soil": 74,
+    "elec": 67,
+    "light": 67,
+    "dark": 67
+   }
+  },
+  {
+   "name": "Koiosu",
+   "lv": 650,
+   "dp": 12750,
+   "md": 12750,
+   "hv": 30,
+   "r": {
+    "phys": 80,
+    "magic": 75,
+    "gun": 60,
+    "fire": 75,
+    "water": 75,
+    "air": 75,
+    "soil": 80,
+    "elec": 80,
+    "light": 75,
+    "dark": 75
+   }
+  },
+  {
+   "name": "Requiem Identity",
+   "lv": 666,
+   "dp": 5904,
+   "md": 5900,
+   "hv": 17,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 80,
+    "water": 80,
+    "air": 80,
+    "soil": 80,
+    "elec": 80,
+    "light": 80,
+    "dark": 80
+   }
+  },
+  {
+   "name": "Spicy Dragon",
+   "lv": 730,
+   "dp": 5904,
+   "md": 8600,
+   "hv": 23,
+   "r": {
+    "phys": 87,
+    "magic": 67,
+    "gun": 87,
+    "fire": 82,
+    "water": 67,
+    "air": 67,
+    "soil": 67,
+    "elec": 67,
+    "light": 67,
+    "dark": 67
+   }
+  },
+  {
+   "name": "Outraged Requiem",
+   "lv": 769,
+   "dp": 8604,
+   "md": 8600,
+   "hv": 23,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 80,
+    "water": 80,
+    "air": 80,
+    "soil": 80,
+    "elec": 80,
+    "light": 80,
+    "dark": 80
+   }
+  },
+  {
+   "name": "Ed",
+   "lv": 923,
+   "dp": 10325,
+   "md": 10320,
+   "hv": 27,
+   "r": {
+    "phys": 80,
+    "magic": 99,
+    "gun": 70,
+    "fire": 80,
+    "water": 80,
+    "air": 80,
+    "soil": 80,
+    "elec": 80,
+    "light": 80,
+    "dark": 80
+   }
+  },
+  {
+   "name": "True Kronos",
+   "lv": 999,
+   "dp": 30600,
+   "md": 30600,
+   "hv": 35,
+   "r": {
+    "phys": 85,
+    "magic": 80,
+    "gun": 70,
+    "fire": 80,
+    "water": 80,
+    "air": 80,
+    "soil": 85,
+    "elec": 85,
+    "light": 80,
+    "dark": 80
+   }
+  }
+ ]
+}

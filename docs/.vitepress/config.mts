@@ -10,7 +10,13 @@ const guides = [
   ['คำนวณ EXP', '/exp-calculator'],
   ['บอส', '/bosses'],
   ['บอสรุ่นใหม่', '/new-bosses'],
+  ['Tartarus', '/tartarus'],
+  ['สูตรคำนวณดาเมจ', '/damage'],
+  ['Party Quest', '/party-quests'],
+  ['Fiesta Zone', '/fiesta'],
   ['Guardian', '/guardian'],
+  ['Pet Synergy', '/pet-synergy'],
+  ['สีผมและฉายา', '/character-look'],
   ['สเตตัส', '/stats'],
   ['ฐานข้อมูลอุปกรณ์', '/equipment'],
 ]

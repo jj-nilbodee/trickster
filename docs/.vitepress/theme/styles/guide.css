@@ -52,3 +52,7 @@
 .pg-guide td[data-l]:not(.nm)::before { content:attr(data-l) " · "; color:var(--muted); font-size:.8rem }
 .pg-guide td.nm { padding-right:32px }
 }
+.pg-guide .swg { display:flex; flex-direction:column; gap:3px; margin:2px 0 6px }
+.pg-guide .sws { display:flex; flex-wrap:wrap; gap:4px }
+.pg-guide .sw { display:inline-flex; align-items:center; gap:3px; font-size:.75rem; color:var(--muted); font-variant-numeric:tabular-nums; min-width:34px }
+.pg-guide .sw i { display:inline-block; width:18px; height:18px; border-radius:50%; background:var(--sw); border:1px solid var(--line) }

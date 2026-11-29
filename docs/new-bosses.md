@@ -43,7 +43,7 @@ daily: false
 <tr><td class="nm" data-l="บอส"><img alt="" class="sp" src="./assets/img/nb-rq-identity.webp"/>Requiem Identity <span class="m">Lv 666 · หอชั้น 60</span></td><td data-l="ห้องบอส">60F Chaotic Space</td><td data-l="เงื่อนไข">ส่งสมุดสำรวจเล่ม 10</td><td data-l="จุดอ่อน / ต้านทาน">แพ้ ปืน (ต้าน 70%) · ต้าน เวทไม่มีธาตุ 99% · ธาตุกับกายภาพ 80%</td><td class="nw" data-l="HP">100,545 × 5</td></tr>
 <tr><td class="nm" data-l="บอส"><img alt="" class="sp" src="./assets/img/nb-rq-outraged.webp"/>Outraged Requiem <span class="m">Lv 769 · หอชั้น 72</span></td><td data-l="ห้องบอส">72F Chaotic Space</td><td data-l="เงื่อนไข">ส่งสมุดสำรวจเล่ม 12</td><td data-l="จุดอ่อน / ต้านทาน">ปืนเข้าดีสุด (ต้าน 70%) · ต้าน เวทไม่มีธาตุ 99% · ธาตุกับกายภาพ 80%</td><td class="nw" data-l="HP">141,795 × 5</td></tr>
 <tr><td class="nm" data-l="บอส"><img alt="" class="sp" src="./assets/img/nb-ed.webp"/>Ed <span class="m">Lv 923 · Tower of Chaos</span></td><td data-l="ห้องบอส">Ed's Room</td><td data-l="เงื่อนไข">Lv 60+ อาชีพขั้น 2 · จบ Poirot - 60th Floor Dimensional Gap Investigation</td><td data-l="จุดอ่อน / ต้านทาน">แพ้ ปืน (ต้าน 70%) · ต้าน เวทไม่มีธาตุ 99% · ธาตุกับกายภาพ 80%</td><td class="nw" data-l="HP">170,154 × 5</td></tr>
-<tr><td class="nm" data-l="บอส"><img alt="" class="sp" src="./assets/img/nb-mong.webp"/>Master Mong <span class="m">Magic · Coral Beach</span></td><td data-l="ห้องบอส">Coral Beach Boss Room (Master Mong's Lair)</td><td data-l="เงื่อนไข">ให้ Monkey T ส่งเข้าห้อง (Addax's Horn × 3 หรือจ่าย Galder)</td><td data-l="จุดอ่อน / ต้านทาน">แพ้ กายภาพ, ปืน · ต้าน น้ำ, แสง</td><td class="nw" data-l="HP">1,815 × 4</td></tr>
+<tr><td class="nm" data-l="บอส"><img alt="" class="sp" src="./assets/img/nb-mong.webp"/>Master Mong <span class="m">Lv 55 · Magic · Coral Beach</span></td><td data-l="ห้องบอส">Coral Beach Boss Room (Master Mong's Lair)</td><td data-l="เงื่อนไข">ให้ Monkey T ส่งเข้าห้อง (Addax's Horn × 3 หรือจ่าย Galder)</td><td data-l="จุดอ่อน / ต้านทาน">แพ้ กายภาพ, ปืน · ต้าน น้ำ, แสง</td><td class="nw" data-l="HP">~1,950 × 4</td></tr>
 </tbody></table>
 
 </section>
@@ -52,7 +52,7 @@ daily: false
 
 <h2>ปลดล็อค Tartarus (ครั้งแรก) <span class="cnt"></span></h2>
 
-<p class="sub">ทำครั้งเดียว ต้อง Lv 260+ เริ่มที่ Megalopolis Square แล้วไปทำเควสใน New Content Development Office (NCDO) จนเปิดทางเข้า Tartarus ซึ่งเป็นแมพของทั้ง Koiosu และ True Kronos</p>
+<p class="sub">ทำครั้งเดียว ต้อง Lv 260+ เริ่มที่ Megalopolis Square แล้วไปทำเควสใน New Content Development Office (NCDO) จนเปิดทางเข้า Tartarus ซึ่งเป็นแมพของทั้ง Koiosu และ True Kronos · มอนและเควสในแต่ละชั้นดูที่หน้า <a href="tartarus.html">Tartarus</a></p>
 
 <table><thead><tr><th></th><th>เควส</th><th>ที่</th><th>ต้องทำ</th><th>ได้</th></tr></thead><tbody>
 <tr><td class="ck"><input aria-label="ทำแล้ว" id="t0" type="checkbox"/></td><td class="nm" data-l="เควส">Homeless Ian - Transfer to New Content Development Office</td><td data-l="ที่">Megalopolis Square (บางทีไปยืนบนเวทีใกล้ๆ)</td><td data-l="ต้องทำ">จ่าย 5,000 Galder</td><td data-l="ได้">วาร์ปไป NCDO 1 · หลังไปถึง NCDO 2 แล้ว Ian จะส่งไป NCDO 2 แทน</td></tr>
@@ -200,12 +200,12 @@ daily: false
 <p class="sub">บอสลิงที่ Coral Beach เคยเป็นบอสมีตราประทับ ตอนนี้ไม่ให้ตราแล้วแต่ยังดรอปของ</p>
 
 <table><thead><tr><th></th><th>เควส</th><th>ที่</th><th>ต้องทำ</th><th>ได้</th></tr></thead><tbody>
-<tr><td class="ck"><input aria-label="ทำแล้ว" id="m0" type="checkbox"/></td><td class="nm" data-l="เควส"><img alt="" class="sp" src="./assets/img/nb-monkeyt.webp"/>Monkey T - Transfer to Master Mong's Lair</td><td data-l="ที่">Coral Beach - Dark Cave</td><td data-l="ต้องทำ">Lv 15–40: Addax's Horn × 3 (ดรอปจาก Addax ในถ้ำเดียวกัน ใช้แล้วหาย) · Lv 41+: จ่าย Galder แทน (วิกิ ggFTW บอก 30,000 · oto.fandom บอก 300,000)</td><td data-l="ได้">วาร์ปเข้า Coral Beach Boss Room</td></tr>
+<tr><td class="ck"><input aria-label="ทำแล้ว" id="m0" type="checkbox"/></td><td class="nm" data-l="เควส"><img alt="" class="sp" src="./assets/img/nb-monkeyt.webp"/>Monkey T - Transfer to Master Mong's Lair</td><td data-l="ที่">Coral Beach - Dark Cave</td><td data-l="ต้องทำ">Lv 15–40: Addax's Horn × 3 (ดรอปจาก Addax ในถ้ำเดียวกัน ใช้แล้วหาย) · Lv 41+: จ่าย 30,000 Galder แทน <span class="m">(oto.fandom บอก 300,000)</span></td><td data-l="ได้">วาร์ปเข้า Coral Beach Boss Room</td></tr>
 <tr><td class="ck"><input aria-label="ทำแล้ว" id="m1" type="checkbox"/></td><td class="nm" data-l="เควส">Monkey T - Monkey T's Revenge</td><td data-l="ที่">Coral Beach - Dark Cave</td><td data-l="ต้องทำ">Master Mong's Fur ดรอปจาก Master Mong</td><td data-l="ได้">ดูที่หน้า <a href="town-coral-beach.html">Coral Beach</a></td></tr>
 </tbody></table>
 
 <ul class="notes">
-<li>เลเวลบอสสองวิกิไม่ตรงกัน: ggFTW บอก Lv 55 (HP ประมาณ 1,950 × 4) ส่วน oto.fandom บอก Lv 25 (HP 1,815 × 4)</li>
+<li>Lv 55 HP ประมาณ 1,950 × 4 ตามวิกิ ggFTW (oto.fandom บอก Lv 25 HP 1,815 × 4 · ถ้าไม่ตรงกันยึด ggFTW)</li>
 <li>ในห้องมี Master Mong เกิดหลายตัว (ประมาณ 6 ตัว ทุก 10 นาที วิกิยังไม่แน่ใจ) และแต่ละตัวเรียก Thiefmon (Lv 13) 3–4 ตัว</li>
 <li>สกิล: Mana Arrow, Mana Ring, Mana Shield, Mana Storm, Rust, Cure · โจมตีปกติเป็นธาตุแสง</li>
 <li>ดรอป: Master Mong Card, 500 Galder Coupon, Master Mong's Fur และอุปกรณ์รุ่นเก่า Lv 40–60 เช่น Master Rapier, Shrewd Sword, Master Brim Cap, Master Bronze Buckler</li>

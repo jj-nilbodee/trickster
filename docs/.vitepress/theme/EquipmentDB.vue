@@ -200,7 +200,7 @@ function fromQuery() {
   const s = p.get('sort') || 'lv'
   sort.value = SORTS.some(x => x[0] === s.replace(/-$/, '')) ? s.replace(/-$/, '') : 'lv'
   desc.value = s.endsWith('-')
-  if (activeCount.value > 1 || comps.value.length || has.value.length || srcs.value.length) more.value = true
+  if (comps.value.length || has.value.length || srcs.value.length || slotMin.value || refine.value || temper.value || trade.value || noTime.value || showOld.value) more.value = true
 }
 
 onMounted(async () => {
@@ -234,8 +234,9 @@ onMounted(async () => {
       <div class="grp">
         <span class="gn">ดาว</span>
         <button v-for="r in [0, 1, 2, 3, 4, 5]" :key="r" type="button" class="c" :class="{ on: ranks.includes(r) }" :aria-pressed="ranks.includes(r)" @click="toggle(R.ranks, r)">{{ r === 0 ? '0' : '★' + r }}</button>
-        <button type="button" class="more" :aria-expanded="more" @click="more = !more">{{ more ? '▾ ซ่อนตัวกรองเพิ่มเติม' : '▸ ตัวกรองเพิ่มเติม (ผสม สเตตัส ที่มา)' }}</button>
+
       </div>
+      <div class="morerow"><button type="button" class="more" :aria-expanded="more" @click="more = !more">{{ more ? '▾ ซ่อนตัวกรองเพิ่มเติม' : '▸ ตัวกรองเพิ่มเติม (ผสม สเตตัส ที่มา)' }}</button></div>
 
       <template v-if="more">
         <div class="grp">
@@ -339,7 +340,7 @@ onMounted(async () => {
 .pg-guide .eqdb .grp button.c:hover, .pg-guide .eqdb .grp button.gl:hover { border-color: var(--accent) }
 .pg-guide .eqdb .grp button.on { background: var(--accent); border-color: var(--accent); color: var(--surface) }
 .pg-guide .eqdb .grp button.on .m { color: inherit; opacity: .8 }
-.pg-guide .eqdb .grp button.more { border: none; background: none; color: var(--accent); font-size: .85rem; padding: 3px 4px; margin-left: auto }
+.pg-guide .eqdb .morerow button.more { border: none; background: none; color: var(--accent); font-size: .85rem; padding: 2px 0 }
 .pg-guide .eqdb .checks label { display: inline-flex; gap: 6px; align-items: center; font-size: .88rem; color: var(--fg); margin-right: 10px; cursor: pointer }
 .pg-guide .eqdb .checks input { accent-color: var(--accent) }
 .pg-guide .eqdb .sum { border-top: 1px solid var(--line); padding-top: 8px; font-size: .9rem }
@@ -373,9 +374,11 @@ onMounted(async () => {
 .pg-guide .eqdb .pager { display: flex; justify-content: center }
 .pg-guide .eqdb .pager button { font-size: .9rem; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface) }
 @media (max-width: 700px) {
-  .pg-guide .eqdb .gn { min-width: 0; width: 100% }
+  .pg-guide .eqdb .grp:not(.checks) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px }
+  .pg-guide .eqdb .grp::-webkit-scrollbar { display: none }
+  .pg-guide .eqdb .grp button { flex: none; white-space: nowrap }
+  .pg-guide .eqdb .gn { min-width: 0; flex: none; font-size: .78rem }
   .pg-guide .eqdb .grp button.gl { min-width: 0 }
-  .pg-guide .eqdb .grp button.more { margin-left: 0 }
   .pg-guide .eqdb tr.it { display: grid; grid-template-columns: 44px 1fr; column-gap: 8px; padding: 8px 10px }
   .pg-guide .eqdb tr.it td { padding: 1px 0 }
   .pg-guide .eqdb tr.it td.ic { grid-row: span 5; width: auto }

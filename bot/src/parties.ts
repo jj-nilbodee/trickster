@@ -4,6 +4,7 @@ import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
 import type { Member, Store } from "./db.js";
 import type { DiscordApi } from "./discord.js";
 import { verifyLink, type LinkClaims } from "./partylink.js";
+import { thaiDate, thaiToday, upcomingWarDays, type LeaveStore } from "./leave.js";
 
 /** Trickster parties hold up to 6 characters. */
 export const PARTY_SIZE = 6;
@@ -113,6 +114,9 @@ export interface PartyDeps {
   parties: PartyStore;
   discord: DiscordApi;
   linkKey: Buffer;
+  /** War leave (ลาวอร์), to mark members who are off for the next war. Missing in tests that don't need it. */
+  leaves?: LeaveStore;
+  now?: () => Date;
 }
 
 export class ApiError extends Error {
@@ -137,18 +141,32 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 /** GET: everything the page needs. */
 export async function loadParties(d: PartyDeps, token: string | null) {
   const c = claims(d, token);
-  const [members, parties, dummies] = await Promise.all([
+  // The next war day (today if it is Saturday or Sunday): members on leave for it get a mark on the page
+  const war = upcomingWarDays(thaiToday(d.now ? d.now() : new Date()), 1)[0];
+  const [members, parties, dummies, leaves] = await Promise.all([
     d.store.search(c.guildId),
     d.parties.list(c.guildId),
     d.parties.listDummies(c.guildId),
+    d.leaves
+      ? d.leaves.list(c.guildId, war).catch((e) => (console.error("loading war leaves failed", e), []))
+      : Promise.resolve([]),
   ]);
+  const onLeave = new Set(leaves.filter((l) => l.war_date === war).map((l) => l.user_id));
   return {
     me: c.userId,
     expires: c.exp,
     partySize: PARTY_SIZE,
+    war: { date: war, label: thaiDate(war) },
     characters: Object.fromEntries(Object.entries(CHARACTERS).map(([id, ch]) => [id, { name: ch.name, stat: ch.stat }])),
     members: [
-      ...members.map(({ user_id, name, char_id, level, build }) => ({ user_id, name, char_id, level, build })),
+      ...members.map(({ user_id, name, char_id, level, build }) => ({
+        user_id,
+        name,
+        char_id,
+        level,
+        build,
+        ...(onLeave.has(user_id) ? { leave: true } : {}),
+      })),
       // Dummies sit in the same list, so the page places them exactly like members
       ...dummies.map(({ id, name, char_id, level, build }) => ({ user_id: DUMMY_PREFIX + id, name, char_id, level, build, dummy: true })),
     ],

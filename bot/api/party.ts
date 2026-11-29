@@ -2,6 +2,7 @@
 import { SupabaseStore } from "../src/db.js";
 import { DiscordRest } from "../src/discord.js";
 import { linkKey } from "../src/partylink.js";
+import { SupabaseLeaveStore } from "../src/leave.js";
 import { ApiError, SupabasePartyStore, loadParties, partyAction, type PartyDeps } from "../src/parties.js";
 
 function env(name: string): string {
@@ -17,6 +18,7 @@ function getDeps() {
     parties: new SupabasePartyStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
     discord: new DiscordRest(env("DISCORD_BOT_TOKEN")),
     linkKey: linkKey(env("DISCORD_BOT_TOKEN")),
+    leaves: new SupabaseLeaveStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
   };
   return deps;
 }

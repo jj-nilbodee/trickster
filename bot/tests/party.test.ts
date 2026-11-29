@@ -55,6 +55,26 @@ group("party links", () => {
 });
 
 group("party api", () => {
+  it("marks members on leave for the next war day", async () => {
+    const { d, t } = setup();
+    const rows = [
+      { guild_id: "111", user_id: "a", war_date: "2026-11-29", reason: "" }, // next war (Sunday)
+      { guild_id: "111", user_id: "b", war_date: "2026-12-05", reason: "" }, // a later war
+    ];
+    d.leaves = { list: async (_g: string, from: string) => rows.filter((r) => r.war_date >= from) } as any;
+    d.now = () => new Date("2026-11-27T05:00:00Z"); // Friday in Thailand
+    const loaded: any = await loadParties(d, t);
+    expect(loaded.war).toEqual({ date: "2026-11-28", label: "เสาร์ 28 พ.ย." });
+    expect(loaded.members.filter((m: any) => m.leave)).toHaveLength(0); // nobody off on Saturday
+    d.now = () => new Date("2026-11-28T18:00:00Z"); // Sunday 1 AM in Thailand
+    const sunday: any = await loadParties(d, t);
+    expect(sunday.war.date).toBe("2026-11-29");
+    expect(sunday.members.filter((m: any) => m.leave).map((m: any) => m.user_id)).toEqual(["a"]);
+    // A broken leave table doesn't break the page
+    d.leaves = { list: async () => { throw new Error("down"); } } as any;
+    expect((await loadParties(d, t)).members).toHaveLength(7);
+  });
+
   it("needs a valid link", async () => {
     const { d } = setup();
     await expect(loadParties(d, "x")).rejects.toBeInstanceOf(ApiError);

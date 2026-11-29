@@ -84,6 +84,8 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .member-wrap .del { min-height: 0; width: 36px; padding: 0; color: var(--muted); }
 .badge { font-size: 10px; font-weight: 600; color: var(--muted); border: 1px dashed var(--muted); border-radius: 6px; padding: 0 4px; margin-left: 4px; vertical-align: 1px; flex: none; }
 .slot .badge { margin-left: 0; align-self: center; }
+.badge.leave { color: #c0392b; border: 1px solid #c0392b; background: rgba(192, 57, 43, .08); }
+.member.on-leave .who b, .slot.on-leave .who b { opacity: .75; }
 .dummy-toggle { width: 100%; margin-bottom: 8px; border-style: dashed; color: var(--muted); font-weight: 600; background: transparent; }
 .dummy-form { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
 .dummy-form .full { grid-column: 1 / -1; }
@@ -153,14 +155,15 @@ let data = null;            // { me, partySize, characters, members, parties }
 let active = null;          // id of the party being filled
 // Form for a dummy character: a stand-in that isn't registered, e.g. a friend outside Discord
 const dummyDraft = { open: false, name: "", char_id: "", level: "", build: "" };
-const filter = { char: "", q: "", hideTaken: false };
+const filter = { char: "", q: "", hideTaken: false, hideLeave: false };
 const pending = new Map();  // party id -> timer
 const app = document.getElementById("app");
 const desktop = () => matchMedia("(min-width: 900px)").matches;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const byId = () => new Map(data.members.map((m) => [m.user_id, m]));
-const badge = (m) => (m && m.dummy ? `<span class="badge">dummy</span>` : "");
+const badge = (m) => (m && m.dummy ? `<span class="badge">dummy</span>` : "")
+  + (m && m.leave ? `<span class="badge leave" title="ลาวอร์ ${esc(data.war ? data.war.label : "")}">🏳️ ลา</span>` : "");
 const icon = (charId) => `<img class="icon" src="/icons/${esc(charId)}.png" alt="">`;
 
 function toast(text) {
@@ -197,7 +200,8 @@ async function load(quiet) {
     if (active && !data.parties.some((p) => p.id === active)) active = null;
     const left = Math.max(0, Math.round((data.expires * 1000 - Date.now()) / 3600000));
     const dummies = data.members.filter((m) => m.dummy).length;
-    document.getElementById("sub").textContent = `สมาชิกที่ลงทะเบียน ${data.members.length - dummies} คน${dummies ? ` · dummy ${dummies} ตัว` : ""} · ลิงก์ใช้ได้อีกประมาณ ${left} ชม.`;
+    const leaves = data.members.filter((m) => m.leave).length;
+    document.getElementById("sub").textContent = `สมาชิกที่ลงทะเบียน ${data.members.length - dummies} คน${dummies ? ` · dummy ${dummies} ตัว` : ""}${data.war ? ` · ลาวอร์ ${data.war.label} ${leaves} คน` : ""} · ลิงก์ใช้ได้อีกประมาณ ${left} ชม.`;
     render();
   } catch (e) {
     if (!quiet || e.status === 401) fatal(e.message);
@@ -216,7 +220,7 @@ function partyCard(p) {
     if (!u) { slots.push(`<li class="slot empty">ว่าง</li>`); continue; }
     const m = members.get(u);
     const ch = m && data.characters[m.char_id];
-    slots.push(`<li class="slot" draggable="true" data-user="${esc(u)}" data-from="${p.id}">${m ? icon(m.char_id) : ""}
+    slots.push(`<li class="slot${m && m.leave ? " on-leave" : ""}" draggable="true" data-user="${esc(u)}" data-from="${p.id}">${m ? icon(m.char_id) : ""}
       <span class="who"><b>${esc(m ? m.name : "(ลบข้อมูลแล้ว)")}</b>${badge(m)}
       <span class="meta">${m ? `<span class="stat-${ch.stat}">${esc(ch.name)}</span> · <span class="lv">Lv.${m.level}</span>${m.build ? " · " + esc(m.build) : ""}` : ""}</span></span>
       <button class="x" data-act="remove" data-party="${p.id}" data-user="${esc(u)}" aria-label="เอาออก">×</button></li>`);
@@ -249,13 +253,14 @@ function memberList() {
   const list = data.members
     .filter((m) => !filter.char || m.char_id === filter.char)
     .filter((m) => !q || m.name.toLowerCase().includes(q) || (m.build || "").toLowerCase().includes(q))
-    .filter((m) => !filter.hideTaken || (act && act.members.includes(m.user_id)) || partiesOf(m.user_id).length === 0);
+    .filter((m) => !filter.hideTaken || (act && act.members.includes(m.user_id)) || partiesOf(m.user_id).length === 0)
+    .filter((m) => !filter.hideLeave || !m.leave);
   if (!list.length) return `<div class="empty-text">${data.members.length ? "ไม่มีสมาชิกที่ตรงกับตัวกรอง" : "ยังไม่มีใครลงทะเบียน ให้สมาชิกกดปุ่มลงทะเบียนใน Discord ก่อน หรือเพิ่มตัวละคร dummy ด้านบน"}</div>`;
   return list.map((m) => {
     const ch = data.characters[m.char_id];
     const tags = partiesOf(m.user_id).map((p) => p.name);
     const inActive = act && act.members.includes(m.user_id);
-    const btn = `<button class="member${inActive ? " in" : ""}" data-act="add" data-user="${esc(m.user_id)}" draggable="true">
+    const btn = `<button class="member${inActive ? " in" : ""}${m.leave ? " on-leave" : ""}" data-act="add" data-user="${esc(m.user_id)}" draggable="true">
       ${icon(m.char_id)}
       <span class="who"><b>${esc(m.name)}${m.user_id === data.me ? " (คุณ)" : ""}${badge(m)}</b>
       <span class="meta"><span class="stat-${ch.stat}">${esc(ch.name)}</span>${m.build ? " · " + esc(m.build) : ""}</span>
@@ -295,6 +300,7 @@ function render() {
       <input type="search" id="q" placeholder="ค้นหาชื่อหรือสาย เช่น น้ำ" value="${esc(filter.q)}" aria-label="ค้นหา">
       <div class="chips">${chips}</div>
       <label class="check"><input type="checkbox" id="hide" ${filter.hideTaken ? "checked" : ""}> ซ่อนคนที่อยู่ในปาร์ตี้แล้ว</label>
+      ${data.war ? `<label class="check"><input type="checkbox" id="hideLeave" ${filter.hideLeave ? "checked" : ""}> ซ่อนคนที่ลาวอร์ ${esc(data.war.label)} (${data.members.filter((m) => m.leave).length} คน)</label>` : ""}
     </div>
     <div class="members">${memberList()}</div>
    </section></div>`;
@@ -482,6 +488,7 @@ app.addEventListener("input", (ev) => {
 app.addEventListener("change", (ev) => {
   if (ev.target.dataset.dummy) { dummyDraft[ev.target.dataset.dummy] = ev.target.value; return; }
   if (ev.target.id === "hide") { filter.hideTaken = ev.target.checked; renderMembersOnly(); }
+  if (ev.target.id === "hideLeave") { filter.hideLeave = ev.target.checked; renderMembersOnly(); }
 });
 // ---------- Picture of all parties, for Discord ----------
 const STAT_HEX = { Power: "#e74c3c", Magic: "#a66bbe", Sense: "#2ecc71", Charm: "#f178b4" };
@@ -541,7 +548,7 @@ async function drawParties(parties) {
         ctx.font = font(500, 13); ctx.fillStyle = STAT_HEX[ch.stat];
         ctx.fillText(ch.name, nx, ry + 19); nx += ctx.measureText(ch.name).width + 6;
         ctx.fillStyle = "#b5bac1";
-        ctx.fillText(fit(ctx, `Lv.${m.level}${m.build ? " · " + m.build : ""}${m.dummy ? " · dummy" : ""}`, x + CW - 18 - nx), nx, ry + 19);
+        ctx.fillText(fit(ctx, `Lv.${m.level}${m.build ? " · " + m.build : ""}${m.dummy ? " · dummy" : ""}${m.leave ? " · ลาวอร์" : ""}`, x + CW - 18 - nx), nx, ry + 19);
       });
     });
     y += lineH[li] + GAP;

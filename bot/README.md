@@ -100,7 +100,7 @@ DISCORD_APPLICATION_ID=xxx DISCORD_BOT_TOKEN=xxx DISCORD_GUILD_ID=<ID เซิ�
 
 1. รัน SQL ส่วน `site_users` / `site_progress` / `merge_site_progress` ใน [`supabase/schema.sql`](supabase/schema.sql)
 2. Discord Developer Portal > แอปบอท > **OAuth2**
-   - **Redirects** เพิ่ม `https://trickster-guild-bot.vercel.app/api/auth` แล้ว Save
+   - **Redirects** เพิ่ม `https://upper-trickster.vercel.app/api/auth` แล้ว Save
    - **Client Secret** กด Reset Secret คัดลอก → ใส่ใน Vercel เป็น `DISCORD_CLIENT_SECRET` (ห้ามให้ใคร)
 3. Vercel ต้องมี `DISCORD_APPLICATION_ID` ด้วย (เป็น Client ID ของ OAuth) แล้ว Redeploy
 

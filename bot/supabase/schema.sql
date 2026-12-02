@@ -51,7 +51,7 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 select cron.schedule('trickster-news', '*/10 * * * *', $$
   select net.http_post(
-    url := 'https://trickster-guild-bot.vercel.app/api/news-cron',
+    url := 'https://upper-trickster.vercel.app/api/news-cron',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-secret', (select value from public.app_secrets where name = 'news_cron')),
     body := '{}'::jsonb)

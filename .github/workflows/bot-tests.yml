@@ -1,0 +1,30 @@
+name: Bot tests
+
+# Runs on every PR that touches the bot (or the job data its tests check against).
+on:
+  pull_request:
+    paths: ['bot/**', 'docs/data/jobs/**', '.github/workflows/bot-tests.yml']
+  push:
+    branches: [main]
+    paths: ['bot/**', 'docs/data/jobs/**', '.github/workflows/bot-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

@@ -18,9 +18,16 @@ class MemParties implements PartyStore {
   async announceChannel() { return this.fixed; }
   async list(g: string) { return this.rows.filter((p) => p.guild_id === g); }
   async get(g: string, id: string) { return this.rows.find((p) => p.guild_id === g && p.id === id) ?? null; }
-  async save(p: any) {
-    if (p.id) { const r = (await this.get(p.guild_id, p.id))!; Object.assign(r, p); return r; }
-    const r = { ...p, id: `00000000-0000-4000-8000-${String(++this.n).padStart(12, "0")}` };
+  clock = 0;
+  async save(p: any, base?: string) {
+    const updated_at = `2026-01-01T00:00:${String(++this.clock).padStart(2, "0")}+00:00`;
+    if (p.id) {
+      const r = (await this.get(p.guild_id, p.id))!;
+      if (base && r.updated_at !== base) return null;
+      Object.assign(r, p, { updated_at });
+      return r;
+    }
+    const r = { ...p, updated_at, id: `00000000-0000-4000-8000-${String(++this.n).padStart(12, "0")}` };
     this.rows.push(r);
     return r;
   }
@@ -174,5 +181,48 @@ group("party button", () => {
     const r = h.response as any;
     expect(r.data.flags).toBe(64);
     expect(r.data.components[0].components[0]).toMatchObject({ style: 5, url: "https://x/party?t=g-u-c" });
+  });
+});
+
+group("party edits at the same time", () => {
+  it("rejects a save based on an old version and returns the latest party", async () => {
+    const { d, t } = setup();
+    const made = ((await partyAction(d, { t, action: "save", party: { name: "ToC", members: ["a"] } })) as any).party as Party;
+    const seen = made.updated_at;
+    // Member 1 adds b
+    const one = ((await partyAction(d, { t, action: "save", party: { id: made.id, name: "ToC", members: ["a", "b"], updated_at: seen } })) as any).party as Party;
+    expect(one.members).toEqual(["a", "b"]);
+    // Member 2 still has the old version and adds c: refused, nothing overwritten
+    const err = await partyAction(d, { t, action: "save", party: { id: made.id, name: "ToC", members: ["a", "c"], updated_at: seen } }).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(409);
+    expect(err.data.party.members).toEqual(["a", "b"]);
+    expect((await d.parties.get("111", made.id))!.members).toEqual(["a", "b"]);
+    // Saving on top of the latest version works
+    const two = ((await partyAction(d, { t, action: "save", party: { id: made.id, name: "ToC", members: ["a", "b", "c"], updated_at: one.updated_at } })) as any).party as Party;
+    expect(two.members).toEqual(["a", "b", "c"]);
+  });
+
+  it("refuses when the row changes between the check and the write", async () => {
+    const { d, parties, t } = setup();
+    const made = ((await partyAction(d, { t, action: "save", party: { name: "ToC", members: [] } })) as any).party as Party;
+    const realGet = parties.get.bind(parties);
+    let calls = 0;
+    // Someone else saves right after the check reads the row
+    parties.get = async (g, id) => {
+      const r = await realGet(g, id);
+      if (++calls === 1 && r) { const copy = { ...r }; await parties.save({ ...r, members: ["d"] }); return copy; }
+      return r;
+    };
+    const err = await partyAction(d, { t, action: "save", party: { id: made.id, name: "ToC", members: ["a"], updated_at: made.updated_at } }).catch((e) => e);
+    expect(err.status).toBe(409);
+    expect(err.data.party.members).toEqual(["d"]);
+  });
+
+  it("still saves when the page sends no version (older open pages)", async () => {
+    const { d, t } = setup();
+    const made = ((await partyAction(d, { t, action: "save", party: { name: "ToC", members: [] } })) as any).party as Party;
+    const r = ((await partyAction(d, { t, action: "save", party: { id: made.id, name: "ToC", members: ["a"] } })) as any).party as Party;
+    expect(r.members).toEqual(["a"]);
   });
 });

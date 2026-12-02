@@ -38,8 +38,12 @@ export interface Party {
 export interface PartyStore {
   list(guildId: string): Promise<Party[]>;
   get(guildId: string, id: string): Promise<Party | null>;
-  /** Insert when id is empty, otherwise update that party. */
-  save(p: Omit<Party, "id"> & { id?: string }): Promise<Party>;
+  /**
+   * Insert when id is empty, otherwise update that party.
+   * With `base`, the update only goes through while the stored updated_at still equals it;
+   * otherwise it returns null (someone else saved the party in between).
+   */
+  save(p: Omit<Party, "id"> & { id?: string }, base?: string): Promise<Party | null>;
   delete(guildId: string, id: string): Promise<boolean>;
   listDummies(guildId: string): Promise<Dummy[]>;
   addDummy(d: Omit<Dummy, "id">): Promise<Dummy>;
@@ -70,14 +74,18 @@ export class SupabasePartyStore implements PartyStore {
     if (error) throw error;
     return data as Party | null;
   }
-  async save(p: Omit<Party, "id"> & { id?: string }) {
+  async save(p: Omit<Party, "id"> & { id?: string }, base?: string) {
     const row = { guild_id: p.guild_id, name: p.name, note: p.note, members: p.members, updated_at: new Date().toISOString() };
-    const q = p.id
-      ? this.sb.from("parties").update(row).eq("guild_id", p.guild_id).eq("id", p.id)
-      : this.sb.from("parties").insert(row);
-    const { data, error } = await q.select(COLS).single();
+    if (!p.id) {
+      const { data, error } = await this.sb.from("parties").insert(row).select(COLS).single();
+      if (error) throw error;
+      return data as Party;
+    }
+    let q = this.sb.from("parties").update(row).eq("guild_id", p.guild_id).eq("id", p.id);
+    if (base) q = q.eq("updated_at", base);
+    const { data, error } = await q.select(COLS);
     if (error) throw error;
-    return data as Party;
+    return ((data ?? [])[0] as Party | undefined) ?? null;
   }
   async listDummies(guildId: string) {
     const { data, error } = await this.sb.from("party_dummies").select(DUMMY_COLS).eq("guild_id", guildId).order("created_at");
@@ -123,6 +131,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Extra fields for the page, e.g. the latest party on a 409. */
+    public data?: object,
   ) {
     super(message);
   }
@@ -192,14 +202,24 @@ export async function partyAction(d: PartyDeps, body: any) {
         .slice(0, PARTY_SIZE);
       if (!pid && (await d.parties.list(c.guildId)).length >= MAX_PARTIES)
         throw new ApiError(400, `มีปาร์ตี้ครบ ${MAX_PARTIES} แล้ว ลบปาร์ตี้เก่าก่อน`);
-      if (pid && !(await d.parties.get(c.guildId, pid))) throw new ApiError(404, "ปาร์ตี้นี้ถูกลบไปแล้ว");
+      // updated_at the page last saw: if the party changed since, someone else edited it at the same time
+      const base = pid && typeof p.updated_at === "string" && p.updated_at ? p.updated_at : undefined;
+      const current = pid ? await d.parties.get(c.guildId, pid) : null;
+      if (pid && !current) throw new ApiError(404, "ปาร์ตี้นี้ถูกลบไปแล้ว");
+      const conflict = (latest: Party | null) => {
+        if (!latest) return new ApiError(404, "ปาร์ตี้นี้ถูกลบไปแล้ว");
+        return new ApiError(409, `มีคนแก้ "${latest.name}" พร้อมกัน โหลดของล่าสุดให้แล้ว ลองอีกครั้ง`, { party: latest });
+      };
+      if (base && current && current.updated_at && current.updated_at !== base) throw conflict(current);
       const party = await d.parties.save({
         id: pid,
         guild_id: c.guildId,
         name: text(p.name, 40) || "ปาร์ตี้ใหม่",
         note: text(p.note, 100),
         members,
-      });
+      }, base && current?.updated_at);
+      // The stored row changed between the check above and the write
+      if (!party) throw conflict(await d.parties.get(c.guildId, pid!));
       return { party };
     }
     case "delete": {

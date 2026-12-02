@@ -47,15 +47,31 @@ const story = [
   ['Episode 6 · Songs of Love and Fate', '/episode-6'],
 ]
 
+// Absolute address of the published site, for link previews (Discord, LINE, Facebook need full URLs)
+const SITE = 'https://jj-nilbodee.github.io/trickster/'
+const DESCRIPTION = 'สรุปเควสและคู่มือ Trickster Online จากวิกิ ggFTW'
+
 const items = (list: string[][]) => list.map(([text, link]) => ({ text, link }))
 
 export default defineConfig({
   lang: 'th',
   title: 'คู่มือ Trickster',
-  description: 'สรุปเควสและคู่มือ Trickster Online จากวิกิ ggFTW',
+  description: DESCRIPTION,
   // GitHub Pages serves this repo at https://jj-nilbodee.github.io/trickster/
   base: '/trickster/',
   head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/trickster/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/trickster/apple-touch-icon.png' }],
+    ['meta', { name: 'theme-color', content: '#1b2532' }],
+    // Link preview card when the site is shared in Discord and other chats
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'คู่มือ Trickster' }],
+    ['meta', { property: 'og:locale', content: 'th_TH' }],
+    ['meta', { property: 'og:image', content: SITE + 'og.png' }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: SITE + 'og.png' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
     ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
     ['link', {
@@ -63,6 +79,15 @@ export default defineConfig({
       href: 'https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap',
     }],
   ],
+  // Each page's own title, description and address on its preview card
+  transformHead({ pageData, title, description }) {
+    const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    return [
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description || DESCRIPTION }],
+      ['meta', { property: 'og:url', content: SITE + path }],
+    ]
+  },
   // Dark mode first; the theme switch still offers light.
   appearance: 'dark',
   // Keep spaces between inline tags exactly as written in the pages.

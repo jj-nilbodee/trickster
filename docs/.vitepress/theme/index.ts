@@ -11,6 +11,7 @@ import BoxDB from './BoxDB.vue'
 import ShopDB from './ShopDB.vue'
 import MatureDB from './MatureDB.vue'
 import QuestDB from './QuestDB.vue'
+import MapDB from './MapDB.vue'
 import DamageCalc from './DamageCalc.vue'
 import './styles/hub.css'
 import './styles/guide.css'
@@ -34,6 +35,7 @@ export default {
     app.component('ShopDB', ShopDB)
     app.component('MatureDB', MatureDB)
     app.component('QuestDB', QuestDB)
+    app.component('MapDB', MapDB)
     app.component('DamageCalc', DamageCalc)
   },
 } satisfies Theme

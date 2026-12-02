@@ -86,3 +86,5 @@
 .dark .pg[data-page="monster-quests"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#b3abf5; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="enhance-rates"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#a0522d; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="enhance-rates"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f0a77c; --done:#7fd19b; --warn:#f0b35a }
+.pg[data-page="map-links"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#2b6f8f; --done:#2f7a4a; --warn:#9a5b00 }
+.dark .pg[data-page="map-links"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#8ccbe8; --done:#7fd19b; --warn:#f0b35a }

@@ -28,6 +28,7 @@ const guides = [
   ['Card Identification', '/cards'],
   ['เควสล่ามอน', '/monster-quests'],
   ['อัตราเสริมอุปกรณ์', '/enhance-rates'],
+  ['เส้นทางเชื่อมแมพ', '/map-links'],
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.

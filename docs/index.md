@@ -52,6 +52,7 @@ sidebar: false
 <a class="g" href="cards.html" style="--c:var(--g-cards)"><img alt="" class="pic" src="./assets/img/061ad0f88522.gif"/><span class="tx"><span class="name">Card Identification</span><span class="lv">12 เกรด · 37 ชุดการ์ด</span></span><span class="d">ระบุการ์ดแล้วได้อะไร โอกาสเท่าไร และชุดการ์ดพิเศษ</span></a>
 <a class="g" href="monster-quests.html" style="--c:var(--g-level)"><img alt="" class="pic" src="./assets/img/00e4f87a0c10.webp"/><span class="tx"><span class="name">เควสล่ามอน</span><span class="lv">544 เควส · 71 PQ</span></span><span class="d">Monster Quest และ Party Quest มอนที่ต้องล่า เวลา EXP TM และรางวัล</span></a>
 <a class="g" href="enhance-rates.html" style="--c:var(--g-cards)"><img alt="" class="pic" src="./assets/img/0134314d4c6a.gif"/><span class="tx"><span class="name">อัตราเสริมอุปกรณ์</span><span class="lv">ตีบวก · เจาะรู · Reform</span></span><span class="d">โอกาสตีบวก +1 ถึง +13 แร่ที่ใช้ ไอเทมช่วยตี โอกาสเจาะรู และผล Reform</span></a>
+<a class="g" href="map-links.html" style="--c:var(--g-level)"><img alt="" class="pic" src="./assets/img/016c2e07584c.gif"/><span class="tx"><span class="name">เส้นทางเชื่อมแมพ</span><span class="lv">451 แมพ</span></span><span class="d">ประตูแต่ละแมพไปไหน หาทางเดินระหว่างสองแมพ และ NPC วาร์ป</span></a>
 </div>
 
 </section>

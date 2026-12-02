@@ -11,7 +11,9 @@ import { withBase } from 'vitepress'
 type Drop = [number, string, number, number, 1?]
 // map: [map id, name, average count on the map, 1 if it is a boss spawn]
 type MapRow = [number, string, number, number]
-type Mon = { id: number; n: string; k: string; lv: number; hp: number; exp: number; tm: number; b: number; g: [number, number]; r: number[]; d: Drop[]; m: MapRow[] }
+// bs: boss settings from BossMonsterparamEx: lives, summoned monsters, boss reward items [id, name, chance %, eq flag]
+type Boss = { l: number; s: string[]; g: [number, string, number, 1?][] }
+type Mon = { id: number; n: string; k: string; lv: number; hp: number; exp: number; tm: number; b: number; bs?: Boss; g: [number, number]; r: number[]; d: Drop[]; m: MapRow[] }
 
 const PAGE = 60
 const RES = ['ไฟ', 'น้ำ', 'ลม', 'ดิน', 'แสง', 'มืด', 'ไร้ธาตุ', 'กายภาพ', 'ปืน']
@@ -44,7 +46,7 @@ const resTop = (m: Mon) => {
 
 const needle = computed(() => q.value.trim().toLowerCase())
 const itemNeedle = computed(() => item.value.trim().toLowerCase())
-const hits = (m: Mon) => (itemNeedle.value ? m.d.filter(d => d[1].toLowerCase().includes(itemNeedle.value)) : [])
+const hits = (m: Mon): Drop[] => (itemNeedle.value ? [...m.d, ...(m.bs?.g || []).map(x => [x[0], x[1], x[2], 1, x[3]] as Drop)].filter(d => d[1].toLowerCase().includes(itemNeedle.value)) : [])
 const filtered = computed(() => {
   const list = mons.value || []
   const lo = lvMin.value === '' ? -1 : Number(lvMin.value)
@@ -174,6 +176,8 @@ onMounted(async () => {
                   <div><dt>ชื่อเกาหลี</dt><dd>{{ m.k }} <span class="m">(ID {{ m.id }})</span></dd></div>
                   <div><dt>HP</dt><dd>{{ fmt(m.hp) }} · EXP {{ fmt(m.exp) }} · TM {{ fmt(m.tm) }}<template v-if="m.g[1]"> · Galder {{ fmt(m.g[0]) }}–{{ fmt(m.g[1]) }}</template></dd></div>
                   <div><dt>ค่าต้าน</dt><dd><span v-for="[k, v] in resLine(m)" :key="k" class="sv">{{ k }} {{ v }}</span><br v-if="resTop(m)" /><span v-if="resTop(m)" class="m">{{ resTop(m) }}</span></dd></div>
+                  <div v-if="m.bs"><dt>ระบบบอส</dt><dd>{{ m.bs.l }} ชีวิต<template v-if="m.bs.s.length"> · เรียก {{ m.bs.s.join(', ') }}</template></dd></div>
+                  <div v-if="m.bs && m.bs.g.length"><dt>ของจากบอส</dt><dd><span v-for="x in m.bs.g" :key="x[0]" class="sv"><a v-if="x[3]" :href="eqLink(x[1])" @click.stop>{{ x[1] }}</a><template v-else>{{ x[1] }}</template> {{ pct(x[2]) }}</span></dd></div>
                   <div><dt>เกิดที่</dt><dd><template v-if="m.m.length"><span v-for="x in m.m" :key="x[0]" class="sv mp">{{ x[1] }}<span class="m"> (~{{ x[2] }} ตัว{{ x[3] ? ' · บอส' : '' }})</span></span></template><span v-else class="m">ไม่พบในตารางเกิดของแมพ (อาจเป็นมอนเควสต์ อีเวนต์ หรือเรียกด้วยไอเทม)</span></dd></div>
                 </dl>
                 <table v-if="m.d.length" class="drops">

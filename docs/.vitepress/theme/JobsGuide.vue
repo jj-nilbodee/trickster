@@ -3,6 +3,7 @@
 // Data comes from docs/data/jobs/<id>.json. Ticks are saved in localStorage under KEY, for every character at once.
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
+import { readChars } from './sync'
 
 const ORDER = ['bunny', 'buffalo', 'sheep', 'dragon', 'fox', 'lion', 'cat', 'raccoon', 'bear']
 const NAMES: Record<string, string> = { bunny: 'Bunny', buffalo: 'Buffalo', sheep: 'Sheep', dragon: 'Dragon', fox: 'Fox', lion: 'Lion', cat: 'Cat', raccoon: 'Raccoon', bear: 'Bear' }
@@ -34,7 +35,9 @@ onMounted(async () => {
   const fromUrl = new URLSearchParams(location.search).get('c')
   let saved = ''
   try { saved = localStorage.getItem(KEY + '-char') || '' } catch {}
-  char.value = ORDER.includes(fromUrl || '') ? fromUrl! : ORDER.includes(saved) ? saved : 'bunny'
+  // First visit: start on the first character from "ตัวละครที่เล่น" in the account menu
+  const mine = readChars().map((c) => c.c).find((c) => ORDER.includes(c)) || 'bunny'
+  char.value = ORDER.includes(fromUrl || '') ? fromUrl! : ORDER.includes(saved) ? saved : mine
   try { localStorage.setItem(KEY + '-char', char.value) } catch {}
   await load(char.value)
   const target = decodeURIComponent(location.hash.slice(1))

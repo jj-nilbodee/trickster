@@ -22,6 +22,7 @@ docs/
       behaviors-key.js     hide rows, item totals, "ready" badges for key quests
       zones/<zone>.js      each key-quest zone's progress counter
       behaviors-episode.js ticks, chapter counters and character picker for episode pages; progress for story-quest
+      sync.ts, AccountMenu.vue  Discord login, progress sync, "characters I play"
       styles/              guide.css, key.css, hub.css, palettes.css (per-page colours), layout.css
 ```
 
@@ -33,6 +34,9 @@ Each page's frontmatter says which scripts run:
 
 Text is Markdown; the interactive tables stay as HTML blocks inside the Markdown because their cells hold checkboxes.
 Ticks are saved per browser in `localStorage`, under the same keys as the old pages.
+Logging in with Discord (button at the top right) also syncs them across devices through the guild bot's API:
+`theme/sync.ts` sends every key matching `-v<N>` (ticks, hidden rows, calculators, `my-chars-v1`) and pulls newer ones
+before each page load. Keys for folded sections, filters and hide-done stay per device. Setup is in `bot/README.md`.
 
 ## Adding a page
 

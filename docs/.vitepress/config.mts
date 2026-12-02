@@ -24,6 +24,7 @@ const guides = [
   ['สูตร Compound', '/compound'],
   ['ของในกล่อง', '/boxes'],
   ['ร้านค้าและแลกของ', '/shops'],
+  ['วัตถุดิบ Mature Compound', '/mature'],
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.

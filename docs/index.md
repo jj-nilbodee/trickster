@@ -49,6 +49,7 @@ sidebar: false
 <a class="g" href="boxes.html" style="--c:var(--g-daily)"><img alt="" class="pic" src="./assets/img/3cbde89b134a.gif"/><span class="tx"><span class="name">ของในกล่อง</span><span class="lv">271 กล่อง · 78 แผนที่</span></span><span class="d">เปิดกล่องได้อะไร สัดส่วนแต่ละชิ้น และ Treasure Map ใช้ที่ไหน</span></a>
 <a class="g" href="shops.html" style="--c:var(--g-stats)"><img alt="" class="pic" src="./assets/img/034682329fae.gif"/><span class="tx"><span class="name">ร้านค้าและแลกของ</span><span class="lv">81 แมพ · 552 รายการแลก</span></span><span class="d">ร้าน NPC ขายอะไร ราคาเท่าไร และ NPC แลกของให้อะไร</span></a>
 <a class="g" href="mature.html" style="--c:var(--g-cards)"><img alt="" class="pic" src="./assets/img/0110bb62c2c1.gif"/><span class="tx"><span class="name">วัตถุดิบ Mature Compound</span><span class="lv">1,414 วัตถุดิบ</span></span><span class="d">วัตถุดิบไหนเพิ่มสเตตัสอะไร ได้เท่าไร ใช้กับอุปกรณ์เลเวลไหน</span></a>
+<a class="g" href="cards.html" style="--c:var(--g-cards)"><img alt="" class="pic" src="./assets/img/061ad0f88522.gif"/><span class="tx"><span class="name">Card Identification</span><span class="lv">12 เกรด · 37 ชุดการ์ด</span></span><span class="d">ระบุการ์ดแล้วได้อะไร โอกาสเท่าไร และชุดการ์ดพิเศษ</span></a>
 </div>
 
 </section>

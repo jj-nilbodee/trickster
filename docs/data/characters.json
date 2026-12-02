@@ -1,0 +1,11 @@
+{
+  "bunny": { "name": "Bunny", "stat": "Power", "jobs": ["Schoolgirl", "Boxer", "Champion", "Duelist"] },
+  "buffalo": { "name": "Buffalo", "stat": "Power", "jobs": ["Fighter", "Warrior", "Gladiator", "Mercenary"] },
+  "bear": { "name": "Bear", "stat": "Power", "jobs": ["Animal Lover", "Trainer", "Zoologist"] },
+  "sheep": { "name": "Sheep", "stat": "Magic", "jobs": ["Librarian", "Bard", "Soul Master", "Witch"] },
+  "dragon": { "name": "Dragon", "stat": "Magic", "jobs": ["Shaman", "Magician", "Dark Lord", "Priest", "Wizard"] },
+  "fox": { "name": "Fox", "stat": "Sense", "jobs": ["Archaeologist", "Explorer", "Thief Master", "Hunter Lord"] },
+  "lion": { "name": "Lion", "stat": "Sense", "jobs": ["Engineer", "Inventor", "Scientist", "Cyber Hunter"] },
+  "cat": { "name": "Cat", "stat": "Charm", "jobs": ["Model", "Entertainer", "Primadonna", "Diva"] },
+  "raccoon": { "name": "Raccoon", "stat": "Charm", "jobs": ["Teacher", "Card Master", "Gambler", "Duke"] }
+}

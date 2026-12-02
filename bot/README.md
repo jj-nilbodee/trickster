@@ -90,6 +90,25 @@ DISCORD_APPLICATION_ID=xxx DISCORD_BOT_TOKEN=xxx DISCORD_GUILD_ID=<ID เซิ�
 ใส่ `DISCORD_GUILD_ID` แล้วคำสั่งจะขึ้นทันทีในเซิร์ฟเวอร์นั้น (คลิกขวาที่ชื่อเซิร์ฟเวอร์ > Copy Server ID
 ต้องเปิด Developer Mode ใน Discord ก่อน) ถ้าไม่ใส่ คำสั่งจะใช้ได้ทุกเซิร์ฟเวอร์ แต่ครั้งแรกอาจรอถึง 1 ชม.
 
+## เข้าสู่ระบบบนเว็บคู่มือ (เก็บความคืบหน้า)
+
+ปุ่ม **เข้าสู่ระบบ** มุมขวาบนของเว็บคู่มือใช้บัญชี Discord เก็บเควสที่ติ๊ก ค่าในเครื่องคิดเลข และ "ตัวละครที่เล่น"
+ไว้ในตาราง `site_progress` ใช้ได้ทุกเครื่อง ตอนเข้าสู่ระบบครั้งแรก ที่ติ๊กไว้ในเครื่องนั้นจะถูกรวมเข้าไปด้วย (ไม่หาย)
+ไม่เข้าสู่ระบบก็ใช้เว็บได้เหมือนเดิม (เก็บในเบราว์เซอร์)
+
+ตั้งค่าครั้งเดียว:
+
+1. รัน SQL ส่วน `site_users` / `site_progress` / `merge_site_progress` ใน [`supabase/schema.sql`](supabase/schema.sql)
+2. Discord Developer Portal > แอปบอท > **OAuth2**
+   - **Redirects** เพิ่ม `https://trickster-guild-bot.vercel.app/api/auth` แล้ว Save
+   - **Client Secret** กด Reset Secret คัดลอก → ใส่ใน Vercel เป็น `DISCORD_CLIENT_SECRET` (ห้ามให้ใคร)
+3. Vercel ต้องมี `DISCORD_APPLICATION_ID` ด้วย (เป็น Client ID ของ OAuth) แล้ว Redeploy
+
+- `api/auth.ts` เริ่ม/จบการเข้าสู่ระบบกับ Discord (ขอแค่ scope `identify`) แล้วส่งกลับไปหน้าเดิมพร้อม token อายุ 90 วัน
+- `api/site.ts` รับ/ส่งความคืบหน้า (CORS เฉพาะ `jj-nilbodee.github.io` และ localhost)
+- `src/site.ts` โค้ดหลักและการรวมข้อมูล (key ไหนเขียนทีหลังชนะ)
+- ฝั่งเว็บอยู่ที่ `docs/.vitepress/theme/sync.ts` และ `AccountMenu.vue`
+
 ## ข้อจำกัด
 
 - Discord ไม่ให้บอทเปลี่ยนชื่อ **เจ้าของเซิร์ฟเวอร์** เจ้าของต้องเปลี่ยนเอง (บอทจะแจ้งเตือน)
@@ -110,4 +129,4 @@ npm run typecheck # เช็ก TypeScript
 - `src/leave.ts` แผงลาวอร์
 - `src/actions.ts` การทำงานที่ทั้งสองแบบใช้ร่วมกัน
 - `src/db.ts` อ่านเขียน Supabase
-- `src/jobs.ts` รายชื่อตัวละครและอาชีพ (ตรงกับ `docs/data/jobs/*.json` มีเทสต์เช็กให้)
+- `src/jobs.ts` รายชื่อตัวละครและอาชีพ (ตรงกับ `docs/data/jobs/*.json` และ `docs/data/characters.json` มีเทสต์เช็กให้)

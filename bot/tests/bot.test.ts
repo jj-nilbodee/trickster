@@ -109,6 +109,9 @@ group("job data", () => {
       expect(CHARACTERS[d.id]).toBeDefined();
       for (const job of CHARACTERS[d.id].jobs) expect(d.path).toContain(job);
     }
+    // The site's account menu lists the same characters and jobs
+    const site = JSON.parse(readFileSync(new URL("../../docs/data/characters.json", import.meta.url), "utf8"));
+    expect(site).toEqual(CHARACTERS);
     expect(findJob("dragon", "priest")).toBe("Priest");
     expect(findJob("dragon", "Boxer")).toBeUndefined();
   });

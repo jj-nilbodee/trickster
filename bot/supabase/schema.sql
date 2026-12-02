@@ -87,3 +87,48 @@ create table if not exists public.war_leaves (
 );
 create index if not exists war_leaves_guild_date on public.war_leaves (guild_id, war_date);
 alter table public.war_leaves enable row level security;
+
+-- Login on the guide site (Discord) and the progress it saves: ticked quests, calculator inputs,
+-- the characters a member plays. data is { "<localStorage key>": { "v": <value or null>, "t": <ms> } }.
+create table if not exists public.site_users (
+  user_id     text        primary key,          -- Discord user id
+  username    text        not null default '',
+  global_name text        not null default '',
+  avatar      text        not null default '',
+  created_at  timestamptz not null default now(),
+  last_seen   timestamptz not null default now()
+);
+create table if not exists public.site_progress (
+  user_id    text        primary key,
+  data       jsonb       not null default '{}',
+  updated_at timestamptz not null default now()
+);
+alter table public.site_users enable row level security;
+alter table public.site_progress enable row level security;
+
+-- Merge one device's entries into the saved ones: per key, the newer "t" wins. Locks the row so
+-- two devices saving at once don't overwrite each other.
+create or replace function public.merge_site_progress(p_user text, p_entries jsonb)
+returns jsonb language plpgsql set search_path = public as $$
+declare
+  old_data jsonb;
+  merged   jsonb;
+begin
+  insert into site_progress (user_id) values (p_user) on conflict (user_id) do nothing;
+  select data into old_data from site_progress where user_id = p_user for update;
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) into merged from (
+    select coalesce(n.key, o.key) as k,
+           case when n.key is null then o.value
+                when o.key is null then n.value
+                when (n.value->>'t')::bigint >= (o.value->>'t')::bigint then n.value
+                else o.value end as v
+    from jsonb_each(old_data) o
+    full join jsonb_each(p_entries) n on n.key = o.key
+  ) s;
+  if merged is distinct from old_data then
+    update site_progress set data = merged, updated_at = now() where user_id = p_user;
+  end if;
+  return merged;
+end $$;
+revoke execute on function public.merge_site_progress(text, jsonb) from public, anon, authenticated;
+grant execute on function public.merge_site_progress(text, jsonb) to service_role;

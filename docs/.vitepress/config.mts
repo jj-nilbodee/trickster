@@ -19,6 +19,16 @@ const guides = [
   ['สีผมและฉายา', '/character-look'],
   ['สเตตัส', '/stats'],
   ['ฐานข้อมูลอุปกรณ์', '/equipment'],
+  ['ฐานข้อมูลมอนสเตอร์', '/monsters'],
+  ['ตารางขุด', '/dig'],
+  ['สูตร Compound', '/compound'],
+  ['ของในกล่อง', '/boxes'],
+  ['ร้านค้าและแลกของ', '/shops'],
+  ['วัตถุดิบ Mature Compound', '/mature'],
+  ['Card Identification', '/cards'],
+  ['เควสล่ามอน', '/monster-quests'],
+  ['อัตราเสริมอุปกรณ์', '/enhance-rates'],
+  ['เส้นทางเชื่อมแมพ', '/map-links'],
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.

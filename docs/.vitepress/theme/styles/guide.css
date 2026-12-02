@@ -56,3 +56,18 @@
 .pg-guide .sws { display:flex; flex-wrap:wrap; gap:4px }
 .pg-guide .sw { display:inline-flex; align-items:center; gap:3px; font-size:.75rem; color:var(--muted); font-variant-numeric:tabular-nums; min-width:34px }
 .pg-guide .sw i { display:inline-block; width:18px; height:18px; border-radius:50%; background:var(--sw); border:1px solid var(--line) }
+.pg-guide details.fold { background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 12px }
+.pg-guide details.fold > summary { cursor:pointer; display:flex; gap:10px; align-items:baseline; flex-wrap:wrap }
+.pg-guide details.fold[open] > summary { margin-bottom:6px }
+.pg-guide details.fold table { margin:0 }
+/* Wide rate tables (one column per + level) scroll sideways instead of turning into cards on phones. */
+.pg-guide .xs { overflow-x: auto; -webkit-overflow-scrolling: touch }
+.pg-guide table.rate td.nw, .pg-guide table.rate th { text-align: center }
+@media (max-width:700px){
+.pg-guide .xs table.rate { display: table; border-collapse: collapse; min-width: max-content }
+.pg-guide .xs table.rate thead { display: table-header-group }
+.pg-guide .xs table.rate tbody { display: table-row-group }
+.pg-guide .xs table.rate tr { display: table-row; background: none; border: none; border-radius: 0; padding: 0; margin: 0 }
+.pg-guide .xs table.rate th, .pg-guide .xs table.rate td { display: table-cell; padding: 4px 8px; border: 1px solid var(--line) }
+.pg-guide .xs table.rate td.nm { position: sticky; left: 0; background: var(--surface); white-space: nowrap }
+}

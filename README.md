@@ -1,7 +1,9 @@
 # Trickster guide
 
 Thai-language guide pages for Trickster Online, built with [VitePress](https://vitepress.dev) (Vue + Vite)
-and published to GitHub Pages at https://jj-nilbodee.github.io/trickster/.
+and hosted on Vercel at https://upper-trickster.vercel.app, in the same Vercel project as the guild bot
+(`bot/`), so the guide, the party page and the bot's API share one domain.
+The old address https://jj-nilbodee.github.io/trickster/ only redirects there (with each browser's saved ticks).
 
 ## Layout
 
@@ -53,4 +55,11 @@ npm run build     # output in docs/.vitepress/dist
 npm run preview   # serve the built site
 ```
 
-Pushing to `main` builds and deploys via `.github/workflows/deploy.yml`.
+Pushing to `main` deploys on Vercel: the project's Root Directory is `bot`, and `bot/vercel.json` runs
+`bot/scripts/build-site.mjs`, which builds this site and adds the bot's own pages (`bot/public`) into `bot/dist`.
+Pull requests get a Vercel preview.
+
+`.github/workflows/deploy.yml` keeps the old GitHub Pages address alive: it publishes one small redirect page per
+guide page (`scripts/gh-pages-redirect.mjs`), plus a `404.html` that redirects everything else. Each redirect sends
+the visitor to the same path on Vercel and carries that browser's localStorage in the `#fragment`; the new site
+keeps any keys it doesn't have yet (`MOVE_IN` in `.vitepress/config.mts`).

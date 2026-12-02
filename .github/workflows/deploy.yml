@@ -1,8 +1,13 @@
-name: Deploy to GitHub Pages
+name: Old address redirect (GitHub Pages)
+
+# The guide is built and hosted on Vercel now (bot/vercel.json), at https://upper-trickster.vercel.app.
+# GitHub Pages only keeps the old address https://jj-nilbodee.github.io/trickster/ alive: every page there
+# sends the visitor to the same page on Vercel (scripts/gh-pages-redirect.mjs).
 
 on:
   push:
     branches: [main]
+    paths: ['docs/*.md', 'scripts/gh-pages-redirect.mjs', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,12 +27,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
+      - run: node scripts/gh-pages-redirect.mjs redirect-dist
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/.vitepress/dist
+          path: redirect-dist
 
   deploy:
     needs: build

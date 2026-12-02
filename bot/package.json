@@ -6,6 +6,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "build:site": "node scripts/build-site.mjs",
     "register": "tsx scripts/register-commands.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

@@ -25,7 +25,7 @@ daily: false
 <label><input id="hidedone" type="checkbox"/> ซ่อนที่ทำแล้ว</label><button id="reset" type="button">ล้างติ๊ก</button>
 </div>
 
-<nav class="toc"><a href="#overview">ภาพรวม</a><a href="#types">Guardian 5 ตัว</a><a href="#ci">Lv 65 Card Identification</a><a href="#seed">Lv 135 Soul Seed</a><a href="#grow">เลี้ยงไข่</a><a href="#soul">Lv 180 ปลุก Guardian</a><a href="#eye">Mind's Eye</a><a href="#skills">สกิลและรูน</a><a href="#compare">เทียบกับบล็อก</a></nav>
+<nav class="toc"><a href="#overview">ภาพรวม</a><a href="#types">Guardian 5 ตัว</a><a href="#ci">Lv 65 Card Identification</a><a href="#seed">Lv 135 Soul Seed</a><a href="#grow">เลี้ยงไข่</a><a href="#soul">Lv 180 ปลุก Guardian</a><a href="#eye">Mind's Eye</a><a href="#skills">สกิลและรูน</a></nav>
 
 <section id="overview">
 
@@ -158,22 +158,7 @@ daily: false
 
 </section>
 
-<section id="compare">
-
-## เทียบกับบล็อก guwnteen
-
-<p class="sub">บล็อกก๊อปไกด์จากเว็บบอร์ดไทย (คุณ A'invidia, STR+1, BearBerryz) ปี 2011–2012 และลิงก์ไปวิกิ ggFTW หน้าเดียวกับที่หน้านี้ใช้</p>
-
-<ul class="notes">
-<li><b>ตรงกัน</b>: 3 ช่วงเลเวล (65, 135, 180), ของที่ต้องใช้ (Arcana Card 4 สาย, Harkon Shard × 5, Soul 50 ชิ้น, Seed 60 ชิ้น, Harkon, Honey Tea, Popeyed Anemone Card), เงื่อนไขไข่หยุดโตที่ 14 แต้มหรือสายใดถึง 6 และจำนวนยาต่อแต้ม (HP 2,500 ขวดต่อ Power, 5,000 ขวดต่อ Charm)</li>
-<li><b>ต่างกันเล็กน้อย</b>: บล็อกเขียนว่าใน Rose Garden Park ล่าบอสตัวละ 1 ครั้งใน 2 นาที แต่วิกิบอกว่าตัวละ 5 ตัว · บล็อกเรียกมอนที่ Janus ว่า Fireball ส่วนวิกิเรียก Red Flame Spirit · บล็อกบอกว่าเลี้ยงได้ถึง 19–20 ตัว แต่ช่วงนั้นมีแค่ตัวแรกกับ Spinel</li>
-<li><b>มีแต่ในบล็อก</b>: รายชื่อสกิลที่ Guardian ใช้ได้, ระบบรูน, วิธีอัพสกิล, แต้มลับสำหรับตัว Legendary, ตัวอย่างกราฟยอดนิยม และคำตอบจาก GM เรื่อง Spinel</li>
-<li><b>มีแต่ในวิกิ</b>: ชื่อเควสครบทุกตัว เลเวลมอน และ EXP/TM ที่ได้</li>
-</ul>
-
-</section>
-
-<footer>สรุปจากวิกิ ggFTW ฉบับ mirror ของ LifeTO <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Card_Identification_Quests_Guide.html" rel="noopener" target="_blank">Card Identification</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Soul_Seed_Quests_Guide.html" rel="noopener" target="_blank">Soul Seed</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Soul_Guardian_Quests_Guide.html" rel="noopener" target="_blank">Soul Guardian</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Shadow_World_and_Mind%27s_Eye.html" rel="noopener" target="_blank">Mind's Eye</a> และ <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Category_Guardian.html" rel="noopener" target="_blank">Category: Guardian</a> เทียบกับบล็อก <a href="http://guwnteen.blogspot.com/2012/04/tricksterguide-guardian-6044-2642-4064.html" rel="noopener" target="_blank">guwnteen: Guide Guardian</a></footer>
+<footer>สรุปจากวิกิ ggFTW ฉบับ mirror ของ LifeTO <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Card_Identification_Quests_Guide.html" rel="noopener" target="_blank">Card Identification</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Soul_Seed_Quests_Guide.html" rel="noopener" target="_blank">Soul Seed</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Soul_Guardian_Quests_Guide.html" rel="noopener" target="_blank">Soul Guardian</a>, <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Shadow_World_and_Mind%27s_Eye.html" rel="noopener" target="_blank">Mind's Eye</a> และ <a href="https://wikimirror.lifeto.co/wiki.ggftw.com/trickster/Category_Guardian.html" rel="noopener" target="_blank">Category: Guardian</a> ประกอบกับบล็อก <a href="http://guwnteen.blogspot.com/2012/04/tricksterguide-guardian-6044-2642-4064.html" rel="noopener" target="_blank">guwnteen: Guide Guardian</a></footer>
 
 </div>
 

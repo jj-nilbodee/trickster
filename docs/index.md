@@ -46,6 +46,7 @@ sidebar: false
 <a class="g" href="monsters.html" style="--c:var(--g-jobs)"><img alt="" class="pic" src="./assets/img/817ba6355f41.webp"/><span class="tx"><span class="name">ฐานข้อมูลมอนสเตอร์</span><span class="lv">1,237 ตัว</span></span><span class="d">ของดรอปพร้อมโอกาส แมพที่เกิด EXP TM และค่าต้านธาตุ จากไฟล์เกม</span></a>
 <a class="g" href="dig.html" style="--c:var(--g-equip)"><img alt="" class="pic" src="./assets/img/dig-hub.gif"/><span class="tx"><span class="name">ตารางขุด</span><span class="lv">361 แมพ</span></span><span class="d">ของที่ขุดได้ในแต่ละแมพพร้อมสัดส่วน และค้นว่าไอเทมไหนขุดได้ที่ไหน</span></a>
 <a class="g" href="compound.html" style="--c:var(--g-mastery)"><img alt="" class="pic" src="./assets/img/ae0d709d238b.gif"/><span class="tx"><span class="name">สูตร Compound</span><span class="lv">244 สูตร</span></span><span class="d">วัตถุดิบ โอกาสสำเร็จ ค่าผสม และ NPC ที่ผสมให้ จากไฟล์เกม</span></a>
+<a class="g" href="boxes.html" style="--c:var(--g-daily)"><img alt="" class="pic" src="./assets/img/3cbde89b134a.gif"/><span class="tx"><span class="name">ของในกล่อง</span><span class="lv">271 กล่อง · 78 แผนที่</span></span><span class="d">เปิดกล่องได้อะไร สัดส่วนแต่ละชิ้น และ Treasure Map ใช้ที่ไหน</span></a>
 </div>
 
 </section>

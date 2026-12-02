@@ -69,6 +69,7 @@
 
 1. https://vercel.com/new > Import repo `trickster`
 2. **Root Directory** เลือก `bot` ส่วน Framework Preset เลือก **Other**
+   และเปิด **Include files outside the root directory in the Build Step** (โปรเจกต์นี้สร้างเว็บคู่มือจากโฟลเดอร์ `docs` ด้วย)
 3. **Environment Variables** ใส่ 4 ตัวนี้
    `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 4. กด **Deploy** เสร็จแล้วเปิด `https://<โปรเจกต์>.vercel.app/api/interactions` ต้องขึ้นว่า `Trickster guild bot is running`
@@ -105,9 +106,15 @@ DISCORD_APPLICATION_ID=xxx DISCORD_BOT_TOKEN=xxx DISCORD_GUILD_ID=<ID เซิ�
 3. Vercel ต้องมี `DISCORD_APPLICATION_ID` ด้วย (เป็น Client ID ของ OAuth) แล้ว Redeploy
 
 - `api/auth.ts` เริ่ม/จบการเข้าสู่ระบบกับ Discord (ขอแค่ scope `identify`) แล้วส่งกลับไปหน้าเดิมพร้อม token อายุ 90 วัน
-- `api/site.ts` รับ/ส่งความคืบหน้า (CORS เฉพาะ `jj-nilbodee.github.io` และ localhost)
+- `api/site.ts` รับ/ส่งความคืบหน้า (เว็บคู่มืออยู่โดเมนเดียวกันแล้ว ยังรับ `jj-nilbodee.github.io` กับ localhost ไว้ด้วย)
 - `src/site.ts` โค้ดหลักและการรวมข้อมูล (key ไหนเขียนทีหลังชนะ)
 - ฝั่งเว็บอยู่ที่ `docs/.vitepress/theme/sync.ts` และ `AccountMenu.vue`
+
+## เว็บคู่มืออยู่ในโปรเจกต์ Vercel นี้ด้วย
+
+`vercel.json` สั่งรัน `scripts/build-site.mjs` ซึ่งสร้างเว็บคู่มือ (VitePress ที่โฟลเดอร์บนสุดของ repo) แล้วรวมกับ
+หน้า `public/` ของบอท (`/party`, ไอคอน) ไว้ใน `dist/` ทุกอย่างจึงอยู่ที่ `https://upper-trickster.vercel.app`
+ทั้งหน้าคู่มือ หน้าจัดปาร์ตี้ และ `/api/*` (ฟังก์ชันใน `api/` ไม่เปลี่ยน)
 
 ## ข้อจำกัด
 

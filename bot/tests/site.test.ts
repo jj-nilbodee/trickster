@@ -36,12 +36,14 @@ group("tokens", () => {
     expect(verifySession(key, "", NOW)).toBeNull();
   });
   it("state only returns to the guide site", () => {
-    const back = "https://jj-nilbodee.github.io/trickster/jobs?c=fox";
+    const back = "https://upper-trickster.vercel.app/jobs?c=fox";
     expect(verifyState(key, signState(key, back, NOW), NOW)).toBe(back);
     expect(verifyState(key, signState(key, back, NOW), NOW + 11 * 60_000)).toBeNull();
     expect(verifyState(key, signState(key, "https://evil.example/", NOW), NOW)).toBeNull();
     expect(allowedReturn("http://localhost:5173/trickster/")).toBe(true);
+    expect(allowedReturn("https://upper-trickster.vercel.app/jobs")).toBe(true);
     expect(allowedReturn("https://jj-nilbodee.github.io.evil.example/")).toBe(false);
+    expect(allowedReturn("https://upper-trickster.vercel.app.evil.example/")).toBe(false);
     expect(allowedReturn("javascript:alert(1)")).toBe(false);
   });
 });

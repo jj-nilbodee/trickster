@@ -64,8 +64,13 @@ const story = [
 ]
 
 // Absolute address of the published site, for link previews (Discord, LINE, Facebook need full URLs)
-const SITE = 'https://jj-nilbodee.github.io/trickster/'
+const SITE = 'https://upper-trickster.vercel.app/'
 const DESCRIPTION = 'สรุปเควสและคู่มือ Trickster Online จากวิกิ ggFTW'
+
+// The old site (jj-nilbodee.github.io/trickster) now only redirects here, and sends that browser's
+// localStorage along as #tt-move=<json> (see scripts/gh-pages-redirect.mjs). Keys this browser already has
+// on the new address stay as they are. Runs once per browser.
+const MOVE_IN = `(function(){try{var h=location.hash,m=/^#tt-move=(.*)$/.exec(h);if(!m)return;var o=JSON.parse(decodeURIComponent(m[1]));var ls=localStorage;if(!ls.getItem('tt-moved-in')){var d=o.d||{};for(var k in d)if(ls.getItem(k)===null)ls.setItem(k,d[k]);ls.setItem('tt-moved-in',String(Date.now()))}history.replaceState(null,'',location.pathname+location.search+(o.h||''))}catch(e){}})()`
 
 const items = (list: string[][]) => list.map(([text, link]) => ({ text, link }))
 
@@ -73,11 +78,14 @@ export default defineConfig({
   lang: 'th',
   title: 'คู่มือ Trickster',
   description: DESCRIPTION,
-  // GitHub Pages serves this repo at https://jj-nilbodee.github.io/trickster/
-  base: '/trickster/',
+  // Vercel serves the site at the domain root, next to the guild bot's /api and /party.
+  // Pages are /jobs rather than /jobs.html (vercel.json has cleanUrls too).
+  cleanUrls: true,
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/trickster/favicon.svg' }],
-    ['link', { rel: 'apple-touch-icon', href: '/trickster/apple-touch-icon.png' }],
+    // Before anything reads localStorage: take in the ticks carried over from the old GitHub Pages address.
+    ['script', {}, MOVE_IN],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#1b2532' }],
     // Link preview card when the site is shared in Discord and other chats
     ['meta', { property: 'og:type', content: 'website' }],

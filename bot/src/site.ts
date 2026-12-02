@@ -1,4 +1,4 @@
-// Discord login for the guide site (GitHub Pages) and the progress it saves: ticked quests,
+// Discord login for the guide site (served from this same Vercel project) and the progress it saves: ticked quests,
 // calculator inputs and the characters a member plays. The site keeps everything in localStorage;
 // once logged in it sends those entries here so another device can pick them up.
 //
@@ -8,7 +8,9 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /** Where logins may send people back to. Anything else is refused, so the token can't leak to another site. */
-export const SITE_ORIGINS = ["https://jj-nilbodee.github.io"];
+// The guide now lives on the bot's own domain. The GitHub Pages address only redirects here, but pages
+// already open there keep working until they are reloaded.
+export const SITE_ORIGINS = ["https://upper-trickster.vercel.app", "https://jj-nilbodee.github.io"];
 const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/;
 
 export const SESSION_DAYS = 90;

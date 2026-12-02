@@ -27,7 +27,7 @@ async function answer(work: () => Promise<object>): Promise<Response> {
   try {
     return Response.json(await work(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
-    if (e instanceof ApiError) return Response.json({ error: e.message }, { status: e.status });
+    if (e instanceof ApiError) return Response.json({ ...e.data, error: e.message }, { status: e.status });
     console.error("party api failed", e);
     return Response.json({ error: "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง" }, { status: 500 });
   }

@@ -157,6 +157,9 @@ let active = null;          // id of the party being filled
 const dummyDraft = { open: false, name: "", char_id: "", level: "", build: "" };
 const filter = { char: "", q: "", hideTaken: false, hideLeave: false };
 const pending = new Map();  // party id -> timer
+// One save at a time per party, each sending the updated_at it was based on,
+// so the server can tell when someone else changed the party in between (409).
+const inflight = new Map(); // party id -> promise of the save being sent
 const app = document.getElementById("app");
 const desktop = () => matchMedia("(min-width: 900px)").matches;
 
@@ -177,7 +180,7 @@ async function api(method, body) {
     method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify({ t: T, ...body }) : undefined,
   });
   const json = await res.json().catch(() => ({ error: "เชื่อมต่อไม่ได้" }));
-  if (!res.ok) throw Object.assign(new Error(json.error || "เกิดข้อผิดพลาด"), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(json.error || "เกิดข้อผิดพลาด"), { status: res.status, data: json });
   return json;
 }
 
@@ -191,7 +194,7 @@ async function load(quiet) {
   try {
     const fresh = await api("GET");
     // Don't overwrite a party that is waiting to be saved
-    if (data) for (const id of pending.keys()) {
+    if (data) for (const id of new Set([...pending.keys(), ...inflight.keys()])) {
       const local = data.parties.find((p) => p.id === id);
       const i = fresh.parties.findIndex((p) => p.id === id);
       if (local && i >= 0) fresh.parties[i] = local;
@@ -340,23 +343,46 @@ function setStatus(id, text) {
   if (el) el.textContent = text;
 }
 
+function saveNow(p) {
+  const prev = inflight.get(p.id) || Promise.resolve();
+  const run = prev.catch(() => {}).then(async () => {
+    const { party } = await api("POST", { action: "save", party: { id: p.id, name: p.name, note: p.note, members: p.members, updated_at: p.updated_at } });
+    p.updated_at = party.updated_at;
+    return party;
+  });
+  inflight.set(p.id, run);
+  run.finally(() => { if (inflight.get(p.id) === run) inflight.delete(p.id); }).catch(() => {});
+  return run;
+}
+
+// Someone else saved this party first: show their version instead of ours
+function takeLatest(p, latest) {
+  const i = data.parties.findIndex((x) => x.id === p.id);
+  if (i >= 0 && latest) data.parties[i] = latest;
+  render();
+}
+
 function scheduleSave(p, delay = 600) {
   clearTimeout(pending.get(p.id));
   setStatus(p.id, "กำลังบันทึก…");
-  pending.set(p.id, setTimeout(async () => {
+  const timer = setTimeout(async () => {
+    if (pending.get(p.id) === timer) pending.delete(p.id);
     try {
-      const { party } = await api("POST", { action: "save", party: p });
-      pending.delete(p.id);
-      const i = data.parties.findIndex((x) => x.id === p.id);
-      if (i >= 0 && !pending.has(p.id)) data.parties[i] = { ...data.parties[i], updated_at: party.updated_at };
-      setStatus(p.id, "บันทึกแล้ว ✓");
+      await saveNow(p);
+      if (!pending.has(p.id)) setStatus(p.id, "บันทึกแล้ว ✓");
     } catch (e) {
-      pending.delete(p.id);
-      setStatus(p.id, "บันทึกไม่สำเร็จ");
       toast(e.message);
+      if (e.status === 409) {
+        // Edits queued on top of the old version would hit the same conflict
+        clearTimeout(pending.get(p.id)); pending.delete(p.id);
+        takeLatest(p, e.data && e.data.party);
+        return;
+      }
+      setStatus(p.id, "บันทึกไม่สำเร็จ");
       if (e.status === 404) load();
     }
-  }, delay));
+  }, delay);
+  pending.set(p.id, timer);
 }
 
 app.addEventListener("click", async (ev) => {
@@ -435,7 +461,7 @@ app.addEventListener("click", async (ev) => {
         for (const [id, timer] of [...pending]) {
           clearTimeout(timer); pending.delete(id);
           const q = data.parties.find((x) => x.id === id);
-          if (q) await api("POST", { action: "save", party: q });
+          if (q) await saveNow(q);
         }
         const image = await drawParties(ready);
         const { announced } = await api("POST", { action: "announce_all", image });
@@ -609,7 +635,7 @@ else {
   setInterval(() => {
     const f = document.activeElement;
     const typing = f && f.dataset && (f.dataset.field || f.dataset.dummy);
-    if (!document.hidden && !typing && pending.size === 0) load(true);
+    if (!document.hidden && !typing && pending.size === 0 && inflight.size === 0) load(true);
   }, 15000);
 }
 </script>

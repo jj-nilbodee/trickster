@@ -9,7 +9,7 @@
 // kept), so nobody loses progress made before logging in.
 import { reactive } from 'vue'
 
-export const API = 'https://trickster-guild-bot.vercel.app'
+export const API = 'https://upper-trickster.vercel.app'
 export const CHARS_KEY = 'my-chars-v1'
 const TOKEN = 'tt-auth'
 const META = 'tt-sync-meta'

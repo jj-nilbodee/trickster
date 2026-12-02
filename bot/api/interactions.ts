@@ -22,7 +22,7 @@ function getDeps(origin: string) {
     deps = {
       store: new SupabaseStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       discord: new DiscordRest(env("DISCORD_BOT_TOKEN")),
-      // The page lives on the same site Discord calls, e.g. https://trickster-guild-bot.vercel.app/party
+      // The page lives on the same site Discord calls, e.g. https://upper-trickster.vercel.app/party
       news: new SupabaseNewsStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       fetchNews: () => fetchNews(),
       leaves: new SupabaseLeaveStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),

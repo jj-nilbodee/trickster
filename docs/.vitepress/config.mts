@@ -26,6 +26,7 @@ const guides = [
   ['ร้านค้าและแลกของ', '/shops'],
   ['วัตถุดิบ Mature Compound', '/mature'],
   ['Card Identification', '/cards'],
+  ['เควสล่ามอน', '/monster-quests'],
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.

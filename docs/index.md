@@ -44,6 +44,7 @@ sidebar: false
 <a class="g" href="stats.html" style="--c:var(--g-stats)"><img alt="" class="pic" src="./assets/img/c5ae3bdf457f.gif"/><span class="tx"><span class="name">สเตตัส</span><span class="lv">12 สเตตัส</span></span><span class="d">แต่ละตัวมีผลกับอะไร และกราฟตัวละครทำงานยังไง</span></a>
 <a class="g" href="equipment.html" style="--c:var(--g-equip)"><img alt="" class="pic" src="./assets/img/eq-hub.gif"/><span class="tx"><span class="name">ฐานข้อมูลอุปกรณ์</span><span class="lv">4,848 ชิ้น</span></span><span class="d">อาวุธ ชุด เครื่องประดับ กรองตามประเภท ตัวละคร เลเวล สเตตัส และ Compound</span></a>
 <a class="g" href="monsters.html" style="--c:var(--g-jobs)"><img alt="" class="pic" src="./assets/img/817ba6355f41.webp"/><span class="tx"><span class="name">ฐานข้อมูลมอนสเตอร์</span><span class="lv">1,237 ตัว</span></span><span class="d">ของดรอปพร้อมโอกาส แมพที่เกิด EXP TM และค่าต้านธาตุ จากไฟล์เกม</span></a>
+<a class="g" href="dig.html" style="--c:var(--g-equip)"><img alt="" class="pic" src="./assets/img/dig-hub.gif"/><span class="tx"><span class="name">ตารางขุด</span><span class="lv">361 แมพ</span></span><span class="d">ของที่ขุดได้ในแต่ละแมพพร้อมสัดส่วน และค้นว่าไอเทมไหนขุดได้ที่ไหน</span></a>
 </div>
 
 </section>

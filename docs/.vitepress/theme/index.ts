@@ -5,6 +5,7 @@ import JobsGuide from './JobsGuide.vue'
 import ExpCalculator from './ExpCalculator.vue'
 import EquipmentDB from './EquipmentDB.vue'
 import MonsterDB from './MonsterDB.vue'
+import DigDB from './DigDB.vue'
 import DamageCalc from './DamageCalc.vue'
 import './styles/hub.css'
 import './styles/guide.css'
@@ -22,6 +23,7 @@ export default {
     app.component('ExpCalculator', ExpCalculator)
     app.component('EquipmentDB', EquipmentDB)
     app.component('MonsterDB', MonsterDB)
+    app.component('DigDB', DigDB)
     app.component('DamageCalc', DamageCalc)
   },
 } satisfies Theme

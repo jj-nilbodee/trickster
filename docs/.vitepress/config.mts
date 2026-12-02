@@ -20,6 +20,7 @@ const guides = [
   ['สเตตัส', '/stats'],
   ['ฐานข้อมูลอุปกรณ์', '/equipment'],
   ['ฐานข้อมูลมอนสเตอร์', '/monsters'],
+  ['ตารางขุด', '/dig'],
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.

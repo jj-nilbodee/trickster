@@ -72,3 +72,5 @@
 .dark .pg[data-page="monsters"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#8fd19e; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="dig"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#7a5a1f; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="dig"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#e8c877; --done:#7fd19b; --warn:#f0b35a }
+.pg[data-page="compound"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#1f6f8b; --done:#2f7a4a; --warn:#9a5b00 }
+.dark .pg[data-page="compound"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#8fd0e8; --done:#7fd19b; --warn:#f0b35a }

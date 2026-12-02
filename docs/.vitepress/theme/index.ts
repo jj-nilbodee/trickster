@@ -6,6 +6,7 @@ import ExpCalculator from './ExpCalculator.vue'
 import EquipmentDB from './EquipmentDB.vue'
 import MonsterDB from './MonsterDB.vue'
 import DigDB from './DigDB.vue'
+import CompoundDB from './CompoundDB.vue'
 import DamageCalc from './DamageCalc.vue'
 import './styles/hub.css'
 import './styles/guide.css'
@@ -24,6 +25,7 @@ export default {
     app.component('EquipmentDB', EquipmentDB)
     app.component('MonsterDB', MonsterDB)
     app.component('DigDB', DigDB)
+    app.component('CompoundDB', CompoundDB)
     app.component('DamageCalc', DamageCalc)
   },
 } satisfies Theme

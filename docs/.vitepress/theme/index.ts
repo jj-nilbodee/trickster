@@ -14,6 +14,7 @@ import MatureDB from './MatureDB.vue'
 import QuestDB from './QuestDB.vue'
 import MapDB from './MapDB.vue'
 import DamageCalc from './DamageCalc.vue'
+import FortuneCalc from './FortuneCalc.vue'
 import AccountMenu from './AccountMenu.vue'
 import { initSync } from './sync'
 import './styles/hub.css'
@@ -44,5 +45,6 @@ export default {
     app.component('QuestDB', QuestDB)
     app.component('MapDB', MapDB)
     app.component('DamageCalc', DamageCalc)
+    app.component('FortuneCalc', FortuneCalc)
   },
 } satisfies Theme

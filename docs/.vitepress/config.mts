@@ -8,6 +8,7 @@ const guides = [
   ['Tower of Chaos', '/tower-of-chaos'],
   ['แมพเก็บเลเวล', '/leveling-maps'],
   ['คำนวณ EXP', '/exp-calculator'],
+  ['คำนวณดูดวง Stella', '/fortune'],
   ['บอส', '/bosses'],
   ['บอสรุ่นใหม่', '/new-bosses'],
   ['Tartarus', '/tartarus'],

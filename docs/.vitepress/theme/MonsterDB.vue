@@ -3,6 +3,8 @@
 // resistances, drops with their chance and the maps it spawns on.
 // Data: docs/public/data/monsters.json, built from MonsterParamEx2, MonItemDropInfo, MonItemTable_DropInfo,
 // MapInfoEx and the Mon_* / BossMon_* spawn tables. English names come from LifeTO Knowledge by ID.
+// st (combat stats) and monsters with th: 1 come from the Thai client data, a later version: stats are added only
+// where the Thai level matches the Korean one, and th monsters are ones the Korean data does not have.
 // Filters are kept in the URL query so a filtered list can be shared.
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
@@ -13,9 +15,10 @@ type Drop = [number, string, number, number, 1?]
 type MapRow = [number, string, number, number]
 // bs: boss settings from BossMonsterparamEx: lives, summoned monsters, boss reward items [id, name, chance %, eq flag]
 type Boss = { l: number; s: string[]; g: [number, string, number, 1?][] }
-type Mon = { id: number; n: string; k: string; lv: number; hp: number; exp: number; tm: number; b: number; bs?: Boss; g: [number, number]; r: number[]; d: Drop[]; m: MapRow[] }
+type Mon = { id: number; n: string; k: string; lv: number; hp: number; exp: number; tm: number; b: number; bs?: Boss; g: [number, number]; r: number[]; d: Drop[]; m: MapRow[]; st?: number[]; th?: 1 }
 
 const PAGE = 60
+const ST = ['AP', 'AC', 'DX', 'MA', 'MD', 'DA', 'LK', 'DP', 'HV']
 const RES = ['ไฟ', 'น้ำ', 'ลม', 'ดิน', 'แสง', 'มืด', 'ไร้ธาตุ', 'กายภาพ', 'ปืน']
 const SORTS: [string, string][] = [['lv', 'เลเวล'], ['n', 'ชื่อ'], ['exp', 'EXP'], ['tm', 'TM'], ['hp', 'HP'], ['d', 'จำนวนของดรอป']]
 
@@ -36,6 +39,13 @@ const fmt = (v: number) => v.toLocaleString('en-US')
 const pct = (v: number) => (v >= 1 ? +v.toFixed(2) : v >= 0.01 ? +v.toFixed(3) : +v.toPrecision(2)) + '%'
 const short = (v: number) => (v >= 1e6 ? +(v / 1e6).toFixed(2) + 'M' : fmt(v))
 const eqLink = (n: string) => withBase('/equipment?q=' + encodeURIComponent(n))
+// Chances from the TWN 2013 server code (see the damage page): the monster's dodge and block against a player's
+// hit, and the monster's own hit and crit chance before the player's dodge.
+const dodgePct = (m: Mon) => +Math.min(m.st![8] * 0.2, 20).toFixed(1)
+const blockPct = (m: Mon) => +Math.min(m.st![6] * 0.5, 50).toFixed(1)
+const monHit = (m: Mon) => Math.min(m.st![1], 90)
+const monCrit = (m: Mon) => Math.min(m.st![6] + 30, 90)
+const dmgLink = (m: Mon) => withBase('/damage.html?mon=' + m.id + '#calc')
 const resLine = (m: Mon) => m.r.map((v, i) => [RES[i], v] as [string, number])
 const resTop = (m: Mon) => {
   const avg = m.r.slice(0, 6).reduce((a, b) => a + b, 0) / 6
@@ -159,7 +169,7 @@ onMounted(async () => {
           <tr class="it" :class="{ open: open === m.id }" @click="open = open === m.id ? null : m.id">
             <td class="nm" data-l="มอนสเตอร์">
               <button type="button" class="nb" :aria-expanded="open === m.id" @click.stop="open = open === m.id ? null : m.id">{{ m.n }}</button>
-              <span class="meta"><span v-if="m.b" class="chip warn">บอส</span><span class="chip">ดรอป {{ m.d.length }} อย่าง</span></span>
+              <span class="meta"><span v-if="m.b" class="chip warn">บอส</span><span v-if="m.th" class="chip">ไฟล์ไทย</span><span class="chip">ดรอป {{ m.d.length }} อย่าง</span></span>
             </td>
             <td class="nw" data-l="Lv">{{ m.lv }}</td>
             <td class="nw" data-l="EXP">{{ short(m.exp) }}</td>
@@ -173,12 +183,14 @@ onMounted(async () => {
             <td colspan="5">
               <div class="dbox">
                 <dl>
-                  <div><dt>ชื่อเกาหลี</dt><dd>{{ m.k }} <span class="m">(ID {{ m.id }})</span></dd></div>
+                  <div v-if="m.k"><dt>ชื่อเกาหลี</dt><dd>{{ m.k }} <span class="m">(ID {{ m.id }})</span></dd></div>
+                  <div v-else><dt>ที่มา</dt><dd>มีแค่ในไฟล์เกมไทย (เวอร์ชันหลังปี 2014) ชื่อแปลจากไฟล์ไทย อาจไม่ตรงกับชื่อในเกม <span class="m">(ID {{ m.id }})</span></dd></div>
                   <div><dt>HP</dt><dd>{{ fmt(m.hp) }} · EXP {{ fmt(m.exp) }} · TM {{ fmt(m.tm) }}<template v-if="m.g[1]"> · Galder {{ fmt(m.g[0]) }}–{{ fmt(m.g[1]) }}</template></dd></div>
+                  <div v-if="m.st"><dt>สเตตัส</dt><dd><span v-for="(v, i) in m.st" :key="i" class="sv">{{ ST[i] }} {{ fmt(v) }}</span><br /><span class="m">หลบ {{ dodgePct(m) }}% · กัน {{ blockPct(m) }}% · ตีเราโดน {{ monHit(m) }}% · คริ {{ monCrit(m) }}%<template v-if="!m.th"> · ค่าจากไฟล์ไทย เลเวลตรงกัน</template> · <a :href="dmgLink(m)" @click.stop>คิดดาเมจใส่ตัวนี้</a></span></dd></div>
                   <div><dt>ค่าต้าน</dt><dd><span v-for="[k, v] in resLine(m)" :key="k" class="sv">{{ k }} {{ v }}</span><br v-if="resTop(m)" /><span v-if="resTop(m)" class="m">{{ resTop(m) }}</span></dd></div>
                   <div v-if="m.bs"><dt>ระบบบอส</dt><dd>{{ m.bs.l }} ชีวิต<template v-if="m.bs.s.length"> · เรียก {{ m.bs.s.join(', ') }}</template></dd></div>
                   <div v-if="m.bs && m.bs.g.length"><dt>ของจากบอส</dt><dd><span v-for="x in m.bs.g" :key="x[0]" class="sv"><a v-if="x[3]" :href="eqLink(x[1])" @click.stop>{{ x[1] }}</a><template v-else>{{ x[1] }}</template> {{ pct(x[2]) }}</span></dd></div>
-                  <div><dt>เกิดที่</dt><dd><template v-if="m.m.length"><span v-for="x in m.m" :key="x[0]" class="sv mp">{{ x[1] }}<span class="m"> (~{{ x[2] }} ตัว{{ x[3] ? ' · บอส' : '' }})</span></span></template><span v-else class="m">ไม่พบในตารางเกิดของแมพ (อาจเป็นมอนเควสต์ อีเวนต์ หรือเรียกด้วยไอเทม)</span></dd></div>
+                  <div><dt>เกิดที่</dt><dd><template v-if="m.m.length"><span v-for="x in m.m" :key="x[0]" class="sv mp">{{ x[1] }}<span v-if="x[2]" class="m"> (~{{ x[2] }} ตัว{{ x[3] ? ' · บอส' : '' }})</span></span></template><span v-else class="m">ไม่พบในตารางเกิดของแมพ (อาจเป็นมอนเควสต์ อีเวนต์ หรือเรียกด้วยไอเทม)</span></dd></div>
                 </dl>
                 <table v-if="m.d.length" class="drops">
                   <thead><tr><th>ของดรอป</th><th>จำนวน</th><th>โอกาส</th></tr></thead>

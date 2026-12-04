@@ -2,6 +2,8 @@
 // The equipment database page: every weapon, armour piece and accessory from the ggFTW wiki mirror,
 // filterable by type, character, level, rank, compound stats, stats and source.
 // Data: docs/public/data/equipment.json (built from the wiki), icons in docs/public/img/eq/.
+// id (LifeTO Knowledge item ID), lvx (level filled from the Thai client because the wiki has none) and set
+// (a key into docs/public/data/equip-sets.json) come from the Thai client item tables, matched by exact name.
 // Filters are kept in the URL query so a filtered list can be shared.
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
@@ -10,8 +12,9 @@ type Item = {
   n: string; f: string; t: string; tt?: string[]; lv?: number; r?: number; sl?: [number, number]; c?: string[]
   s?: Record<string, number>; rg?: Record<string, [number, number]>; ea?: Record<string, number>; er?: Record<string, number>
   ref?: string; tmp?: 1; tr?: 1; bk?: 1; se?: 1; d?: number; wt?: number; src?: string[]; fl?: string[]
-  ln?: string; gun?: 1; w?: string; i?: string; u?: string; o?: string; ds?: string
+  ln?: string; gun?: 1; w?: string; i?: string; u?: string; o?: string; ds?: string; id?: number; lvx?: 1; set?: number
 }
+type SetInfo = { n: string; p: string[]; b: Record<string, number> }
 
 const TYPES: [string, string, string][] = [
   ['sword', 'ดาบ', 'อาวุธ'], ['knife', 'มีด', 'อาวุธ'], ['cane', 'ไม้เท้า', 'อาวุธ'], ['gun', 'ปืน', 'อาวุธ'], ['spw', 'อาวุธพิเศษ', 'อาวุธ'],
@@ -58,6 +61,7 @@ const FANDOM = 'https://oto.fandom.com/wiki/'
 const wikiLink = (it: Item) => it.w === 'fandom' ? FANDOM + encodeURIComponent(it.f) : WIKI + encodeURIComponent(it.f).replace(/%2C/g, ',') + '.html'
 
 const items = ref<Item[] | null>(null)
+const sets = ref<Record<string, SetInfo>>({})
 const failed = ref(false)
 const q = ref('')
 const types = ref<string[]>([])
@@ -213,6 +217,10 @@ onMounted(async () => {
     const r = await fetch(withBase('/data/equipment.json'))
     items.value = await r.json()
   } catch { failed.value = true }
+  try {
+    const r = await fetch(withBase('/data/equip-sets.json'))
+    sets.value = await r.json()
+  } catch {}
   watch([q, types, char, lvMin, lvMax, ranks, comps, has, srcs, slotMin, refine, temper, trade, noTime, showOld, sort, desc], () => { shown.value = PAGE; toQuery() }, { deep: true })
 })
 </script>
@@ -297,7 +305,7 @@ onMounted(async () => {
               <button type="button" class="nb" :aria-expanded="open === it.f" @click.stop="open = open === it.f ? null : it.f">{{ it.n }}</button>
               <span class="meta"><span class="chip">{{ [it.t, ...(it.tt || [])].map(t => TYPE_NAME[t]).join(' / ') }}</span><span v-if="it.r != null" class="st" :title="it.r + ' ดาว'">{{ stars(it.r) }}</span><span v-if="it.ln" class="chip">{{ LINE_NAME[it.ln] }}</span><span v-if="it.d" class="chip warn">{{ it.d }} วัน</span><span v-if="it.fl?.includes('prerevo')" class="chip">ก่อน Revo</span></span>
             </td>
-            <td class="nw" data-l="Lv">{{ it.lv ?? '–' }}</td>
+            <td class="nw" data-l="Lv">{{ it.lv ?? '–' }}<span v-if="it.lvx" class="m" title="เลเวลจากไฟล์เกมไทย วิกิไม่มีข้อมูล">*</span></td>
             <td data-l="สเตตัส"><span v-for="s in statLine(it)" :key="s" class="sv">{{ s }}</span><span v-for="s in elemLine(it)" :key="s" class="sv el">{{ s }}</span><span v-if="!statLine(it).length && !elemLine(it).length" class="m">ไม่มีข้อมูล</span></td>
             <td data-l="ผสมได้"><span class="slot" title="ช่องผสม">{{ it.sl ? slots(it) + ' ช่อง' : '–' }}</span> <span class="m">{{ (it.c || []).map(c => COMP_NAME[c] || c).join(', ') }}</span></td>
             <td class="nw" data-l="ตีบวก">{{ it.ref || '–' }}<span v-if="it.tmp" class="m"> · Temper</span></td>
@@ -312,9 +320,10 @@ onMounted(async () => {
                   <div v-if="it.u"><dt>ใช้ทำอะไร</dt><dd>{{ it.u }}</dd></div>
                   <div v-if="it.o"><dt>หาได้จาก</dt><dd>{{ it.o }}</dd></div>
                   <div v-if="it.src?.length"><dt>ประเภทที่มา</dt><dd>{{ it.src.map(s => SRC_NAME[s] || s).join(', ') }}</dd></div>
-                  <div><dt>อื่นๆ</dt><dd>{{ it.tr ? 'เทรดได้' : 'เทรดไม่ได้' }} · {{ it.bk ? 'ฝากคลังได้' : 'ฝากคลังไม่ได้' }} · {{ it.se ? 'ขาย NPC ได้' : 'ขาย NPC ไม่ได้' }}<template v-if="it.wt != null"> · น้ำหนัก {{ fmt(it.wt) }}</template><template v-if="it.d"> · ใช้ได้ {{ it.d }} วัน</template><template v-if="it.fl?.includes('incomplete')"> · ข้อมูลในวิกิยังไม่ครบ</template></dd></div>
+                  <div v-if="it.set && sets[it.set]"><dt>เซ็ต</dt><dd>{{ sets[it.set].n }} <span class="m">({{ sets[it.set].p.length }} ชิ้น)</span><br /><span v-for="p in sets[it.set].p" :key="p" class="sv">{{ p }}</span><template v-if="Object.keys(sets[it.set].b).length"><br /><span class="m">ใส่ครบได้</span> <span v-for="(v, k) in sets[it.set].b" :key="k" class="sv">{{ k }} +{{ fmt(v) }}</span></template></dd></div>
+                  <div><dt>อื่นๆ</dt><dd>{{ it.tr ? 'เทรดได้' : 'เทรดไม่ได้' }} · {{ it.bk ? 'ฝากคลังได้' : 'ฝากคลังไม่ได้' }} · {{ it.se ? 'ขาย NPC ได้' : 'ขาย NPC ไม่ได้' }}<template v-if="it.wt != null"> · น้ำหนัก {{ fmt(it.wt) }}</template><template v-if="it.d"> · ใช้ได้ {{ it.d }} วัน</template><template v-if="it.fl?.includes('incomplete')"> · ข้อมูลในวิกิยังไม่ครบ</template><template v-if="it.lvx"> · เลเวลจากไฟล์เกมไทย</template></dd></div>
                 </dl>
-                <a :href="wikiLink(it)" target="_blank" rel="noopener">{{ it.w === 'fandom' ? 'ดูหน้า oto.fandom ↗' : 'ดูหน้าวิกิ ggFTW ↗' }}</a>
+                <p class="lk"><a :href="wikiLink(it)" target="_blank" rel="noopener">{{ it.w === 'fandom' ? 'ดูหน้า oto.fandom ↗' : 'ดูหน้าวิกิ ggFTW ↗' }}</a><a v-if="it.id" :href="'https://knowledge.lifeto.co/items/' + it.id" target="_blank" rel="noopener">ดูใน LifeTO Knowledge ↗</a></p>
               </div>
             </td>
           </tr>
@@ -371,6 +380,7 @@ onMounted(async () => {
 .pg-guide .eqdb tr.det td { border-top: none; padding-top: 0 }
 .pg-guide .eqdb .dbox { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 6px 44px; font-size: .9rem }
 .pg-guide .eqdb .dbox .ds { margin: 0; color: var(--muted); font-style: italic }
+.pg-guide .eqdb .dbox .lk { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px }
 .pg-guide .eqdb dl { margin: 0; display: grid; gap: 2px }
 .pg-guide .eqdb dl div { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px }
 .pg-guide .eqdb dt { color: var(--muted); font-weight: 600 }

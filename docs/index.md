@@ -30,7 +30,7 @@ sidebar: false
 <a class="g" href="hub-leveling.html" style="--c:var(--g-level)"><img alt="" class="pic" src="./assets/img/d7dbd1708243.gif"/><span class="tx"><span class="name">เก็บเลเวลและเดินทาง</span><span class="lv">แมพเก็บเลเวล คำนวณ EXP Fiesta Zone และทางเชื่อมแมพ</span></span><span class="d">แมพเก็บเลเวล คำนวณ EXP Fiesta Zone และทางเชื่อมแมพ</span></a>
 <a class="g" href="hub-bosses.html" style="--c:var(--g-boss)"><img alt="" class="pic" src="./assets/img/09680559b945.gif"/><span class="tx"><span class="name">บอสและดันเจี้ยน</span><span class="lv">บอสทุกรุ่น Tartarus และ Tower of Chaos</span></span><span class="d">บอสทุกรุ่น Tartarus และ Tower of Chaos</span></a>
 <a class="g" href="hub-database.html" style="--c:var(--g-equip)"><img alt="" class="pic" src="./assets/img/eq-hub.gif"/><span class="tx"><span class="name">ฐานข้อมูลจากไฟล์เกม</span><span class="lv">อุปกรณ์ มอนสเตอร์ ขุด กล่อง ร้านค้า และการ์ด</span></span><span class="d">อุปกรณ์ มอนสเตอร์ ขุด กล่อง ร้านค้า และการ์ด</span></a>
-<a class="g" href="hub-crafting.html" style="--c:var(--g-guardian)"><img alt="" class="pic" src="./assets/img/0134314d4c6a.gif"/><span class="tx"><span class="name">ตีบวก ผสม และสัตว์เลี้ยง</span><span class="lv">ตีบวก Compound Mature Guardian และ Pet Synergy</span></span><span class="d">ตีบวก Compound Mature Guardian และ Pet Synergy</span></a>
+<a class="g" href="hub-crafting.html" style="--c:var(--g-guardian)"><img alt="" class="pic" src="./assets/img/0134314d4c6a.gif"/><span class="tx"><span class="name">ตีบวก ผสม และสัตว์เลี้ยง</span><span class="lv">ตีบวก Compound Mature Melting Guardian และ Pet Synergy</span></span><span class="d">ตีบวก Compound Mature Melting Guardian และ Pet Synergy</span></a>
 </div>
 
 </section>

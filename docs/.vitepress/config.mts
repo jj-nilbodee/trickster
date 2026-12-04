@@ -72,6 +72,7 @@ const guideGroups = [
       ['อัตราเสริมอุปกรณ์', '/enhance-rates'],
       ['สูตร Compound', '/compound'],
       ['วัตถุดิบ Mature Compound', '/mature'],
+      ['Item Melting', '/melting'],
       ['Guardian', '/guardian'],
       ['Pet Synergy', '/pet-synergy'],
     ]),

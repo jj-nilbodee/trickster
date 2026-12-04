@@ -1,0 +1,51 @@
+// Item Melting: grade table and the batch picker used by MeltingCalc.vue.
+// Grades and boxes: MeltingDropInfo in the Korean client data (28 Jan 2014). Box names: oto.fandom.
+
+export interface Grade { grade: number; min: number; max: number; box: number; name: string }
+
+export const GRADES: Grade[] = [
+  [1, 2101, 32000], [2, 1801, 2100], [3, 1501, 1800], [4, 1201, 1500], [5, 901, 1200],
+  [6, 701, 900], [7, 501, 700], [8, 301, 500], [9, 0, 300],
+].map(([grade, min, max]) => ({ grade, min, max, box: 433064 + grade, name: `${grade} Grade Fusion Box` }))
+
+export const FEE = 120000 // Galder per item on the live server (the KR files say 60,000)
+export const MAX_ITEMS = 5
+
+export const gradeFor = (total: number) => GRADES.find((g) => total >= g.min && total <= g.max) ?? null
+
+export interface Pick { sel: number[]; total: number; cost: number }
+
+// Picks `count` different items (indices into `scores`) whose total lands in [min, max] and is as close to `min`
+// as possible. Ties go to the lower total cost when every item has a cost, then to the earlier items in the list.
+// When no set fits, `below` is the set with the highest total under `min`.
+// DP over (items taken, total): each item is tried once, taken-counts walked downwards so it isn't reused.
+// Scores must be whole numbers >= 0, which lets totals above `max` be dropped.
+export function pickBatch(scores: number[], costs: (number | null)[], count: number, min: number, max: number) {
+  const useCost = costs.every((c) => c != null)
+  type St = { cost: number; sel: number[] } | null
+  const best: St[][] = Array.from({ length: count + 1 }, () => new Array<St>(max + 1).fill(null))
+  best[0][0] = { cost: 0, sel: [] }
+  const better = (a: { cost: number; sel: number[] }, b: St) => {
+    if (!b) return true
+    if (a.cost !== b.cost) return a.cost < b.cost
+    for (let i = 0; i < a.sel.length; i++) if (a.sel[i] !== b.sel[i]) return a.sel[i] < b.sel[i]
+    return false
+  }
+  scores.forEach((x, i) => {
+    const c = useCost ? (costs[i] as number) : 0
+    for (let k = Math.min(count, i + 1); k >= 1; k--) {
+      const from = best[k - 1], to = best[k]
+      for (let s = max - x; s >= 0; s--) {
+        const p = from[s]
+        if (!p) continue
+        const cand = { cost: p.cost + c, sel: [...p.sel, i] }
+        if (better(cand, to[s + x])) to[s + x] = cand
+      }
+    }
+  })
+  const row = best[count]
+  const at = (s: number): Pick => ({ sel: row[s]!.sel, total: s, cost: row[s]!.cost })
+  for (let s = min; s <= max; s++) if (row[s]) return { hit: at(s), below: null, useCost }
+  for (let s = min - 1; s >= 0; s--) if (row[s]) return { hit: null, below: at(s), useCost }
+  return { hit: null, below: null, useCost }
+}

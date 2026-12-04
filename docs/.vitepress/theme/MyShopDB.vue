@@ -7,7 +7,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 
-type Item = { id: number; n: string; c: string; p: number; s?: Record<string, number>; lv?: number; u?: string; d?: string; pk?: string[] }
+type Item = { id: number; n: string; c: string; p: number; s?: Record<string, number>; lv?: number; u?: string; d?: string; pk?: string[]; i?: number }
 
 const PAGE = 60
 const CATS: [string, string][] = [
@@ -30,6 +30,7 @@ const desc = ref(false)
 const shown = ref(PAGE)
 const open = ref<number | null>(null)
 
+const icon = (it: Item) => withBase(`/img/ms/${it.i}.png`)
 const fmt = (v: number) => v.toLocaleString('en-US')
 const statLine = (it: Item) => Object.entries(it.s || {}).map(([k, v]) => `${k} ${v > 0 ? '+' : ''}${fmt(v)}`)
 const needle = computed(() => q.value.trim().toLowerCase())
@@ -134,6 +135,7 @@ onMounted(async () => {
         <template v-for="it in page" :key="it.id">
           <tr class="it" :class="{ open: open === it.id }" @click="open = open === it.id ? null : it.id">
             <td class="nm" data-l="ไอเทม">
+              <span class="ic" aria-hidden="true"><img v-if="it.i != null" :src="icon(it)" alt="" loading="lazy" decoding="async" /></span>
               <button type="button" class="nb" :aria-expanded="open === it.id" @click.stop="open = open === it.id ? null : it.id">{{ it.n }}</button>
               <span class="meta"><span class="chip">{{ CAT_NAME[it.c] }}</span><span v-if="it.pk" class="chip">แพ็ค {{ it.pk.length }} ชิ้น</span><span v-if="it.lv" class="chip">Lv {{ it.lv }}</span></span>
             </td>
@@ -147,6 +149,7 @@ onMounted(async () => {
           <tr v-if="open === it.id" class="det">
             <td colspan="3">
               <div class="dbox">
+                <img v-if="it.i != null" class="big" :src="icon(it)" :alt="it.n" />
                 <p v-if="it.d" class="ds">{{ it.d }}</p>
                 <dl>
                   <div v-if="it.u"><dt>ใช้ทำอะไร</dt><dd>{{ it.u }}</dd></div>
@@ -172,6 +175,9 @@ onMounted(async () => {
 .pg-guide .msdb .lv input { width: 7.5em }
 .pg-guide .msdb .dbox { padding-left: 0 }
 .pg-guide .msdb .m { color: var(--muted); font-size: .85rem }
+.pg-guide .msdb td.nm .ic { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: .5rem; vertical-align: middle; border-radius: 6px; background: var(--chip); flex: none }
+.pg-guide .msdb td.nm .ic img { max-width: 32px; max-height: 32px; image-rendering: pixelated }
+.pg-guide .msdb .dbox img.big { align-self: flex-start; width: auto; height: 60px; box-sizing: content-box; image-rendering: pixelated; background: var(--chip); border-radius: 8px; padding: 6px }
 @media (max-width: 700px) {
   .pg-guide .msdb tr.it { grid-template-columns: 1fr 1fr }
   .pg-guide .msdb tr.it td.nm { grid-column: 1 / -1 }

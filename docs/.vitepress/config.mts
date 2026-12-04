@@ -1,35 +1,80 @@
 import { defineConfig } from 'vitepress'
 
-const guides = [
-  ['เควสรายวัน', '/daily-quests'],
-  ['เควสการ์ด', '/card-girl-quests'],
-  ['อาชีพ', '/jobs'],
-  ['เควสสกิล', '/skill-quests'],
-  ['Tower of Chaos', '/tower-of-chaos'],
-  ['แมพเก็บเลเวล', '/leveling-maps'],
-  ['คำนวณ EXP', '/exp-calculator'],
-  ['คำนวณดูดวง Stella', '/fortune'],
-  ['บอส', '/bosses'],
-  ['บอสรุ่นใหม่', '/new-bosses'],
-  ['Tartarus', '/tartarus'],
-  ['สูตรคำนวณดาเมจ', '/damage'],
-  ['Party Quest', '/party-quests'],
-  ['Fiesta Zone', '/fiesta'],
-  ['Guardian', '/guardian'],
-  ['Pet Synergy', '/pet-synergy'],
-  ['สีผมและฉายา', '/character-look'],
-  ['สเตตัส', '/stats'],
-  ['ฐานข้อมูลอุปกรณ์', '/equipment'],
-  ['ฐานข้อมูลมอนสเตอร์', '/monsters'],
-  ['ตารางขุด', '/dig'],
-  ['สูตร Compound', '/compound'],
-  ['ของในกล่อง', '/boxes'],
-  ['ร้านค้าและแลกของ', '/shops'],
-  ['วัตถุดิบ Mature Compound', '/mature'],
-  ['Card Identification', '/cards'],
-  ['เควสล่ามอน', '/monster-quests'],
-  ['อัตราเสริมอุปกรณ์', '/enhance-rates'],
-  ['เส้นทางเชื่อมแมพ', '/map-links'],
+const items = (list: string[][]) => list.map(([text, link]) => ({ text, link }))
+
+// Guide pages, grouped by topic. Each group has a hub page (docs/hub-*.md) that the home page links to.
+const guideGroups = [
+  {
+    text: 'เควส',
+    link: '/hub-quests',
+    collapsed: true,
+    items: items([
+      ['เควสรายวัน', '/daily-quests'],
+      ['เควสการ์ด', '/card-girl-quests'],
+      ['เควสสกิล', '/skill-quests'],
+      ['เควสล่ามอน', '/monster-quests'],
+      ['Party Quest', '/party-quests'],
+    ]),
+  },
+  {
+    text: 'ตัวละครและการต่อสู้',
+    link: '/hub-character',
+    collapsed: true,
+    items: items([
+      ['อาชีพ', '/jobs'],
+      ['สเตตัส', '/stats'],
+      ['สูตรคำนวณดาเมจ', '/damage'],
+      ['สีผมและฉายา', '/character-look'],
+      ['คำนวณดูดวง Stella', '/fortune'],
+    ]),
+  },
+  {
+    text: 'เก็บเลเวลและเดินทาง',
+    link: '/hub-leveling',
+    collapsed: true,
+    items: items([
+      ['แมพเก็บเลเวล', '/leveling-maps'],
+      ['คำนวณ EXP', '/exp-calculator'],
+      ['Fiesta Zone', '/fiesta'],
+      ['เส้นทางเชื่อมแมพ', '/map-links'],
+    ]),
+  },
+  {
+    text: 'บอสและดันเจี้ยน',
+    link: '/hub-bosses',
+    collapsed: true,
+    items: items([
+      ['บอส', '/bosses'],
+      ['บอสรุ่นใหม่', '/new-bosses'],
+      ['Tartarus', '/tartarus'],
+      ['Tower of Chaos', '/tower-of-chaos'],
+    ]),
+  },
+  {
+    text: 'ฐานข้อมูลจากไฟล์เกม',
+    link: '/hub-database',
+    collapsed: true,
+    items: items([
+      ['ฐานข้อมูลอุปกรณ์', '/equipment'],
+      ['ฐานข้อมูลมอนสเตอร์', '/monsters'],
+      ['ตารางขุด', '/dig'],
+      ['ของในกล่อง', '/boxes'],
+      ['ร้านค้าและแลกของ', '/shops'],
+      ['Card Identification', '/cards'],
+    ]),
+  },
+  {
+    text: 'ตีบวก ผสม และสัตว์เลี้ยง',
+    link: '/hub-crafting',
+    collapsed: true,
+    items: items([
+      ['อัตราเสริมอุปกรณ์', '/enhance-rates'],
+      ['สูตร Compound', '/compound'],
+      ['วัตถุดิบ Mature Compound', '/mature'],
+      ['Guardian', '/guardian'],
+      ['Pet Synergy', '/pet-synergy'],
+    ]),
+  },
 ]
 
 // Town pages in the order the game opens them; key-* pages also hold that town's key quest.
@@ -72,8 +117,6 @@ const DESCRIPTION = 'สรุปเควสและคู่มือ Trickst
 // localStorage along as #tt-move=<json> (see scripts/gh-pages-redirect.mjs). Keys this browser already has
 // on the new address stay as they are. Runs once per browser.
 const MOVE_IN = `(function(){try{var h=location.hash,m=/^#tt-move=(.*)$/.exec(h);if(!m)return;var o=JSON.parse(decodeURIComponent(m[1]));var ls=localStorage;if(!ls.getItem('tt-moved-in')){var d=o.d||{};for(var k in d)if(ls.getItem(k)===null)ls.setItem(k,d[k]);ls.setItem('tt-moved-in',String(Date.now()))}history.replaceState(null,'',location.pathname+location.search+(o.h||''))}catch(e){}})()`
-
-const items = (list: string[][]) => list.map(([text, link]) => ({ text, link }))
 
 export default defineConfig({
   lang: 'th',
@@ -120,7 +163,7 @@ export default defineConfig({
   themeConfig: {
     nav: [{ text: 'หน้ารวม', link: '/' }],
     sidebar: [
-      { text: 'คู่มือ', items: items(guides) },
+      ...guideGroups,
       { text: 'เควสตามเมือง', items: items(keyQuests) },
       { text: 'เควสเนื้อเรื่อง (Story / Episode)', items: items(story) },
     ],

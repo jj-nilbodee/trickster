@@ -45,3 +45,9 @@ html:not(.dark) .pg-hub a.g, html:not(.dark) .pg-hub a.t { border-color:var(--li
 @media (prefers-reduced-motion: reduce) { .pg-hub a.t.has-key { animation:none; box-shadow:0 0 8px color-mix(in srgb, var(--c) 30%, transparent) } }
 .pg-hub a.t.has-key:hover { border-color:var(--c) }
 .pg-hub .kicon { font-size:.8rem; margin-right:3px }
+/* Topic hub pages (hub-*.md): a smaller hero and a link back to the home page */
+.pg-hub nav.crumb a { font-size:.88rem; color:var(--accent); text-decoration:none }
+.pg-hub nav.crumb a:hover { text-decoration:underline }
+.pg-hub .hero.hero-sm { padding:18px 22px }
+.pg-hub .hero.hero-sm h1 { font-size:1.8rem }
+.pg-hub[data-page^="hub-"] .d { display:block; font-size:.82rem; color:var(--muted); line-height:1.45; margin-top:2px }

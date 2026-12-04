@@ -2,7 +2,10 @@
 // Item Melting helper: the player types the score the Melting window shows for each item, and this picks the
 // set that reaches the chosen box grade with the fewest points to spare (picker and grade table: melting.ts).
 // The list and settings are saved in localStorage under KEY (synced across devices when logged in).
+// Name suggestions: docs/public/data/melting-items.json, the equipment the KR files let you melt, with LifeTO names:
+// [name, required level, lowest possible score (0 slots, +0, quality 0, not cash)].
 import { computed, onMounted, ref, watch } from 'vue'
+import { withBase } from 'vitepress'
 import { FEE, GRADES, MAX_ITEMS, gradeFor, pickBatch } from './melting'
 
 const KEY = 'melting-calc-v1'
@@ -13,6 +16,25 @@ const items = ref<Item[]>([])
 const grade = ref(4)
 const count = ref(MAX_ITEMS)
 const paste = ref('')
+
+type Known = [string, number, number]
+const known = ref<Known[]>([])
+const byName = computed(() => new Map(known.value.map((k) => [k[0].toLowerCase(), k])))
+const active = ref(-1)
+// Up to 20 names for the row being typed in: names starting with the text first, then names containing it
+const suggest = computed(() => {
+  const q = (items.value[active.value]?.name || '').trim().toLowerCase()
+  if (q.length < 2) return []
+  const starts: Known[] = [], has: Known[] = []
+  for (const k of known.value) {
+    const n = k[0].toLowerCase()
+    if (n.startsWith(q)) starts.push(k)
+    else if (has.length < 20 && n.includes(q)) has.push(k)
+    if (starts.length >= 20) break
+  }
+  return [...starts, ...has].slice(0, 20)
+})
+const knownOf = (it: Item) => byName.value.get(it.name.trim().toLowerCase())
 
 const whole = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null)
 
@@ -26,6 +48,7 @@ onMounted(() => {
     if (s && s.count >= 1 && s.count <= MAX_ITEMS) count.value = s.count
   } catch {}
   if (!items.value.length) addRow()
+  fetch(withBase('/data/melting-items.json')).then((r) => r.json()).then((d) => { known.value = d }).catch(() => {})
 })
 watch([items, grade, count], () => {
   try { localStorage.setItem(KEY, JSON.stringify({ items: items.value, grade: grade.value, count: count.value })) } catch {}
@@ -97,12 +120,15 @@ const fmt = (n: number) => n.toLocaleString('en-US')
         <div class="hd" aria-hidden="true"><span>ใช้</span><span>ชื่อ</span><span>แต้ม</span><span>ราคา/มูลค่า</span><span></span></div>
         <div v-for="(it, i) in items" :key="i" class="it" :class="{ off: !it.on }">
           <input v-model="it.on" type="checkbox" :aria-label="`ใช้ ${label(it, i)}`" />
-          <input v-model="it.name" :placeholder="`ชิ้นที่ ${i + 1}`" aria-label="ชื่อ" />
-          <input v-model.number="it.score" type="number" min="0" step="1" inputmode="numeric" placeholder="แต้ม" aria-label="แต้ม" />
+          <input v-model="it.name" :placeholder="`ชิ้นที่ ${i + 1}`" aria-label="ชื่อ" list="melt-known" autocomplete="off" :title="knownOf(it) ? `Lv ${knownOf(it)![1]} · แต้มขั้นต่ำ ${knownOf(it)![2]}` : undefined" @focus="active = i" />
+          <input v-model.number="it.score" type="number" min="0" step="1" inputmode="numeric" :placeholder="knownOf(it) ? `≥ ${knownOf(it)![2]}` : 'แต้ม'" aria-label="แต้ม" />
           <input v-model.number="it.cost" type="number" min="0" step="1" inputmode="numeric" placeholder="ไม่ใส่ก็ได้" aria-label="ราคา" />
           <button type="button" class="x" title="ลบ" @click="remove(i)">ลบ</button>
         </div>
       </div>
+      <datalist id="melt-known">
+        <option v-for="k in suggest" :key="k[0]" :value="k[0]">Lv {{ k[1] }} · แต้มขั้นต่ำ {{ k[2] }}</option>
+      </datalist>
       <button type="button" class="btn ghost" @click="addRow">+ เพิ่มชิ้น</button>
       <details class="paste">
         <summary>วางทีละหลายชิ้น</summary>
@@ -110,6 +136,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
         <textarea v-model="paste" rows="5" placeholder="Chaos Stinger Gun 163&#10;Chaos Stick 114&#10;Altiverse Spiritual Staff 249"></textarea>
         <button type="button" class="btn ghost" :disabled="!paste.trim()" @click="addPasted">เพิ่มเข้ารายการ</button>
       </details>
+      <p class="m">พิมพ์ชื่อตั้งแต่ 2 ตัวอักษรจะมีชื่ออุปกรณ์ที่หลอมได้ให้เลือก เลือกแล้วช่องแต้มจะบอกแต้มต่ำสุดที่ชิ้นนั้นได้ (0 รู ไม่ตีบวก) แต้มจริงยังต้องดูจากหน้าต่างหลอม เพราะขึ้นกับรู สเตตัส คอม และตีบวกของชิ้นนั้น</p>
       <p class="m">ติ๊ก "ใช้" ออกสำหรับชิ้นที่ยังใส่อยู่หรือไม่อยากเสีย ถ้าใส่ราคาครบทุกชิ้นที่ใช้ เวลามีหลายชุดได้แต้มเท่ากัน จะเลือกชุดที่เสียของมูลค่ารวมน้อยที่สุด</p>
     </div>
 

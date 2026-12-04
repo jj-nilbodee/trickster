@@ -10,6 +10,7 @@ import DigDB from './DigDB.vue'
 import CompoundDB from './CompoundDB.vue'
 import BoxDB from './BoxDB.vue'
 import ShopDB from './ShopDB.vue'
+import MyShopDB from './MyShopDB.vue'
 import MatureDB from './MatureDB.vue'
 import QuestDB from './QuestDB.vue'
 import MapDB from './MapDB.vue'
@@ -41,6 +42,7 @@ export default {
     app.component('CompoundDB', CompoundDB)
     app.component('BoxDB', BoxDB)
     app.component('ShopDB', ShopDB)
+    app.component('MyShopDB', MyShopDB)
     app.component('MatureDB', MatureDB)
     app.component('QuestDB', QuestDB)
     app.component('MapDB', MapDB)

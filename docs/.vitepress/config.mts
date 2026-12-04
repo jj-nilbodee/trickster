@@ -61,6 +61,7 @@ const guideGroups = [
       ['ของในกล่อง', '/boxes'],
       ['ร้านค้าและแลกของ', '/shops'],
       ['Card Identification', '/cards'],
+      ['ของใน MyShop', '/myshop'],
     ]),
   },
   {

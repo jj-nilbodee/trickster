@@ -13,6 +13,15 @@ export const MAX_ITEMS = 5
 
 export const gradeFor = (total: number) => GRADES.find((g) => total >= g.min && total <= g.max) ?? null
 
+// MeltingInfo weights, in the order the client adds them: RefineIndex, slots, compound quality, stat quality,
+// refine level, cash. The client keeps the running sum as a float32 and drops the fraction once per item.
+const WEIGHTS = [3.27, 40.5, 0.68, 1.15, 11.15, 30].map(Math.fround)
+export function itemScore(refineIndex: number, slots: number, compoundQ: number, statQ: number, refine: number, cash: number) {
+  let r = 0
+  ;[refineIndex, slots, compoundQ, statQ, refine, cash].forEach((v, i) => { r = Math.fround(r + WEIGHTS[i] * v) })
+  return Math.trunc(r)
+}
+
 export interface Pick { sel: number[]; total: number; cost: number }
 
 // Picks `count` different items (indices into `scores`) whose total lands in [min, max] and is as close to `min`

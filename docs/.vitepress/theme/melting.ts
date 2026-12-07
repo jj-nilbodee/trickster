@@ -25,12 +25,13 @@ export function itemScore(refineIndex: number, slots: number, compoundQ: number,
 
 export interface Pick { sel: number[]; total: number; cost: number }
 
-// Picks `count` different items (indices into `scores`) whose total lands in [min, max] and is as close to `min`
-// as possible. Ties go to the lower total cost when every item has a cost, then to the earlier items in the list.
-// When no set fits, `below` is the set with the highest total under `min`.
+// Picks `count` different items (indices into `scores`) whose total lands in [min, max] and is as close to `target`
+// (by default `min`) as possible, the lower total on a tie. Sets with the same total go to the lower total cost when
+// every item has a cost, then to the earlier items in the list. When no set fits, `below` is the set with the highest
+// total under `min`.
 // DP over (items taken, total): each item is tried once, taken-counts walked downwards so it isn't reused.
 // Scores must be whole numbers >= 0, which lets totals above `max` (or above the best `count` scores) be dropped.
-export function pickBatch(scores: number[], costs: (number | null)[], count: number, min: number, max: number) {
+export function pickBatch(scores: number[], costs: (number | null)[], count: number, min: number, max: number, target = min) {
   const useCost = costs.every((c) => c != null)
   const cap = Math.min(max, [...scores].sort((a, b) => b - a).slice(0, count).reduce((a, b) => a + b, 0))
   type St = { cost: number; sel: number[] } | null
@@ -56,21 +57,23 @@ export function pickBatch(scores: number[], costs: (number | null)[], count: num
   })
   const row = best[count]
   const at = (s: number): Pick => ({ sel: row[s]!.sel, total: s, cost: row[s]!.cost })
-  for (let s = min; s <= cap; s++) if (row[s]) return { hit: at(s), below: null, useCost }
+  let hit = -1
+  for (let s = min; s <= cap; s++) if (row[s] && (hit < 0 || Math.abs(s - target) < Math.abs(hit - target))) hit = s
+  if (hit >= 0) return { hit: at(hit), below: null, useCost }
   for (let s = Math.min(min - 1, cap); s >= 0; s--) if (row[s]) return { hit: null, below: at(s), useCost }
   return { hit: null, below: null, useCost }
 }
 
-// Melts round after round: each round takes the set pickBatch picks from what is left, so every round spends as few
-// points as it can and the high scores stay for later rounds. `below` is the closest set under `min` once no
-// further round fits. Costs only break ties when every item has one.
-export function planBatches(scores: number[], costs: (number | null)[], count: number, min: number, max: number) {
+// Melts round after round: each round takes the set pickBatch picks from what is left, with the total closest to
+// `target` (by default the grade minimum, so every round spends as few points as it can). `below` is the closest set
+// under `min` once no further round fits. Costs only break ties when every item has one.
+export function planBatches(scores: number[], costs: (number | null)[], count: number, min: number, max: number, target = min) {
   const useCost = costs.every((c) => c != null)
   let left = scores.map((_, i) => i)
   const rounds: Pick[] = []
   for (;;) {
     if (left.length < count) return { rounds, rest: left, below: null, useCost }
-    const r = pickBatch(left.map((i) => scores[i]), left.map((i) => (useCost ? costs[i] : null)), count, min, max)
+    const r = pickBatch(left.map((i) => scores[i]), left.map((i) => (useCost ? costs[i] : null)), count, min, max, target)
     const orig = (p: Pick): Pick => ({ ...p, sel: p.sel.map((j) => left[j]) })
     if (!r.hit) return { rounds, rest: left, below: r.below && orig(r.below), useCost }
     const hit = orig(r.hit)
@@ -98,15 +101,24 @@ export function gapFixes(scores: number[], min: number, max: number) {
 }
 
 // The most rounds the items can make. Every round needs `count` items and at least `min` points, so there can be no
-// more than floor(items / count) rounds nor floor(total score / min). When the round-by-round plan already reaches
-// that bound it is kept; otherwise searchMax looks for more rounds until `budgetMs` runs out.
+// more than floor(items / count) rounds nor floor(total score / min). Round-by-round plans are tried with totals
+// aimed at several points between `min` and the highest reachable total: aiming at `min` saves points, aiming
+// higher saves the low scores that rounds near `max` need. The plan with the most rounds is kept (the one aimed at
+// `min` on a tie); if it is short of the bound, searchMax looks for more rounds until `budgetMs` runs out.
 // proven: the plan is known to have the most rounds possible.
 export function planMax(scores: number[], costs: (number | null)[], count: number, min: number, max: number, budgetMs = 200) {
-  const greedy = planBatches(scores, costs, count, min, max)
+  const deadline = performance.now() + budgetMs
   const usable = scores.filter((s) => s <= max)
   const bound = Math.min(Math.floor(usable.length / count), min > 0 ? Math.floor(usable.reduce((a, b) => a + b, 0) / min) : Infinity)
+  const top = Math.min(max, [...usable].sort((a, b) => b - a).slice(0, count).reduce((a, b) => a + b, 0))
+  let greedy = planBatches(scores, costs, count, min, max)
+  for (const f of [0.25, 0.5, 0.75, 1]) {
+    if (greedy.rounds.length >= bound || top <= min || performance.now() > deadline) break
+    const other = planBatches(scores, costs, count, min, max, Math.round(min + (top - min) * f))
+    if (other.rounds.length > greedy.rounds.length) greedy = other
+  }
   if (greedy.rounds.length >= bound) return { ...greedy, proven: true }
-  const found = searchMax(usable, count, min, max, performance.now() + budgetMs)
+  const found = searchMax(usable, count, min, max, deadline)
   if (!found || found.length <= greedy.rounds.length) return { ...greedy, proven: !!found }
   // Give each score in the found rounds a real item: equal scores are interchangeable, so the cheaper (then earlier)
   // items go first and the dearer ones are left over.

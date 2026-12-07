@@ -7,7 +7,7 @@
 // RefineIndex -1: several items share the name with different score inputs, so no score hints for it.
 // Stat quality is always 0 when none of the item's random stats has both ends of its range above 10 (most Chaos and
 // Requiem weapons); then the score is fixed by slots and refine level until the item is compounded.
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
 import { FEE, GRADES, MAX_ITEMS, gapFixes, gradeFor, itemScore, planMax } from './melting'
 
@@ -95,40 +95,68 @@ const label = (it: Item, i: number) => it.name.trim() || `ชิ้นที่ 
 const pool = computed(() => items.value.map((it, i) => ({ it, i })).filter(({ it }) => it.on && whole(it.score) != null))
 const noScore = computed(() => items.value.map((it, i) => ({ it, i })).filter(({ it }) => it.on && whole(it.score) == null && (it.name.trim() || it.cost != null)))
 
-const scoresOf = (p: typeof pool.value) => p.map(({ it }) => it.score as number)
-const costsOf = (p: typeof pool.value) => p.map(({ it }) => whole(it.cost))
+// Planning runs in melting.worker.ts. `shown` is the latest answer together with the pool it was worked out from,
+// so its rounds map back to the right rows; it stays on screen while a newer request runs. Answers to older
+// requests are dropped, and a worker still busy with one is replaced.
+type Plan = ReturnType<typeof planMax>
+type Pool = typeof pool.value
+type Cmp = { grade: number; n: number; proven: boolean }
+const shown = ref<{ p: Pool; main: Plan; cmp: Cmp[] | null } | null>(null)
+const busy = ref(false)
+const cmpOpen = ref(false)
+let worker: Worker | null = null
+let pending: { id: number; p: Pool } | null = null
+let nextId = 0
+let lastKey = ''
+
+function plan() {
+  const p = pool.value
+  const scores = p.map(({ it }) => it.score as number), costs = p.map(({ it }) => whole(it.cost))
+  const key = JSON.stringify([scores, costs, count.value, grade.value, cmpOpen.value])
+  if (key === lastKey) return
+  lastKey = key
+  if (busy.value && worker) { worker.terminate(); worker = null }
+  if (p.length < count.value) { shown.value = null; pending = null; busy.value = false; return }
+  if (!worker) {
+    worker = new Worker(new URL('./melting.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (e: MessageEvent) => {
+      if (!pending || e.data.id !== pending.id) return
+      if (e.data.main) { shown.value = { p: pending.p, main: e.data.main, cmp: null }; busy.value = cmpOpen.value }
+      if (e.data.cmp && shown.value) { shown.value = { ...shown.value, cmp: e.data.cmp }; busy.value = false }
+    }
+  }
+  pending = { id: ++nextId, p }
+  busy.value = true
+  const { min, max } = target.value
+  worker.postMessage({ id: pending.id, scores, costs, count: count.value, grade: grade.value, min, max, compare: cmpOpen.value })
+}
+watch([pool, count, grade, cmpOpen], plan)
+onUnmounted(() => worker?.terminate())
 
 const result = computed(() => {
-  const p = pool.value
-  if (p.length < count.value) return null
+  const j = shown.value
+  if (!j) return null
   const { min, max } = target.value
-  const plan = planMax(scoresOf(p), costsOf(p), count.value, min, max)
-  const rows = (sel: number[]) => sel.map((j) => p[j])
-  const below = plan.below && { ...plan.below, rows: rows(plan.below.sel), grade: gradeFor(plan.below.total) }
+  const rows = (sel: number[]) => sel.map((k) => j.p[k])
+  const m = j.main
+  const below = m.below && { ...m.below, rows: rows(m.below.sel), grade: gradeFor(m.below.total) }
   const fix = below && gapFixes(below.rows.map((r) => r.it.score as number), min, max)
   return {
-    rounds: plan.rounds.map((r) => ({ ...r, rows: rows(r.sel) })),
-    rest: rows(plan.rest),
+    rounds: m.rounds.map((r) => ({ ...r, rows: rows(r.sel) })),
+    rest: rows(m.rest),
     below,
     fix: fix && { ...fix, swapRow: below!.rows[fix.swap.at] },
-    useCost: plan.useCost,
-    proven: plan.proven,
+    useCost: m.useCost,
+    proven: m.proven,
   }
 })
 const spent = computed(() => (result.value?.rounds || []).reduce((a, r) => a + r.cost, 0))
 
-// Every grade side by side, worked out only while the comparison is open (shorter search budget per grade)
-const cmpOpen = ref(false)
-const compare = computed(() => {
-  const p = pool.value
-  if (!cmpOpen.value || p.length < count.value) return []
-  const s = scoresOf(p), c = costsOf(p)
-  return GRADES.map((g) => {
-    const plan = planMax(s, c, count.value, g.min, g.max, 40)
-    const n = plan.rounds.length
-    return { g, n, proven: plan.proven, alti: (n * g.alti) / 100, req: (n * g.req) / 100 }
-  })
-})
+// Every grade side by side, worked out only while the comparison is open
+const compare = computed(() => (shown.value?.cmp || []).map((c) => {
+  const g = GRADES[c.grade - 1]
+  return { g, n: c.n, proven: c.proven, alti: (c.n * g.alti) / 100, req: (c.n * g.req) / 100 }
+}))
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const fmt1 = (n: number) => (n ? n.toFixed(1) : '–')
@@ -193,7 +221,8 @@ const fmt1 = (n: number) => (n ? n.toFixed(1) : '–')
     </div>
 
     <div class="box out" aria-live="polite">
-      <p v-if="!result" class="m">ใส่แต้มให้ครบอย่างน้อย {{ count }} ชิ้นก่อน (ตอนนี้มี {{ pool.length }} ชิ้น)</p>
+      <p v-if="busy && result" class="m busy">กำลังคำนวณใหม่…</p>
+      <p v-if="!result" class="m">{{ pool.length < count ? `ใส่แต้มให้ครบอย่างน้อย ${count} ชิ้นก่อน (ตอนนี้มี ${pool.length} ชิ้น)` : 'กำลังคำนวณ…' }}</p>
       <template v-else>
         <template v-if="result.rounds.length">
           <div class="big">หลอมได้ <b>{{ result.rounds.length }}</b> รอบ <span class="m">ได้ {{ target.name }} {{ result.rounds.length }} กล่อง · ค่าหลอมรวม {{ fmt(FEE * count * result.rounds.length) }} Galder<template v-if="result.useCost"> · มูลค่าของที่ใช้ไป {{ fmt(spent) }}</template></span></div>
@@ -232,6 +261,7 @@ const fmt1 = (n: number) => (n ? n.toFixed(1) : '–')
     <details class="box cmp" @toggle="cmpOpen = ($event.target as HTMLDetailsElement).open">
       <summary><b>เทียบทุกเกรด</b> <span class="m">ของชุดนี้หลอมเกรดไหนได้กี่กล่อง</span></summary>
       <p v-if="pool.length < count" class="m">ใส่แต้มให้ครบอย่างน้อย {{ count }} ชิ้นก่อน</p>
+      <p v-else-if="!compare.length" class="m">กำลังคำนวณทุกเกรด…</p>
       <template v-else>
         <table>
           <thead><tr><th>เกรด</th><th>หลอมได้</th><th>ค่าหลอม</th><th>กล่อง Altiverse เฉลี่ย</th><th>กล่อง Requiem เฉลี่ย</th><th></th></tr></thead>

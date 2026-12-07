@@ -9,7 +9,7 @@
 // Requiem weapons); then the score is fixed by slots and refine level until the item is compounded.
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { FEE, GRADES, MAX_ITEMS, gradeFor, itemScore, pickBatch } from './melting'
+import { FEE, GRADES, MAX_ITEMS, gapFixes, gradeFor, itemScore, planBatches } from './melting'
 
 const KEY = 'melting-calc-v1'
 
@@ -98,14 +98,20 @@ const noScore = computed(() => items.value.map((it, i) => ({ it, i })).filter(({
 const result = computed(() => {
   const p = pool.value
   if (p.length < count.value) return null
-  const r = pickBatch(p.map(({ it }) => it.score as number), p.map(({ it }) => whole(it.cost)), count.value, target.value.min, target.value.max)
+  const { min, max } = target.value
+  const plan = planBatches(p.map(({ it }) => it.score as number), p.map(({ it }) => whole(it.cost)), count.value, min, max)
   const rows = (sel: number[]) => sel.map((j) => p[j])
+  const below = plan.below && { ...plan.below, rows: rows(plan.below.sel), grade: gradeFor(plan.below.total) }
+  const fix = below && gapFixes(below.rows.map((r) => r.it.score as number), min, max)
   return {
-    hit: r.hit && { ...r.hit, rows: rows(r.hit.sel) },
-    below: r.below && { ...r.below, rows: rows(r.below.sel), grade: gradeFor(r.below.total) },
-    useCost: r.useCost,
+    rounds: plan.rounds.map((r) => ({ ...r, rows: rows(r.sel) })),
+    rest: rows(plan.rest),
+    below,
+    fix: fix && { ...fix, swapRow: below!.rows[fix.swap.at] },
+    useCost: plan.useCost,
   }
 })
+const spent = computed(() => (result.value?.rounds || []).reduce((a, r) => a + r.cost, 0))
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 </script>
@@ -170,31 +176,37 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 
     <div class="box out" aria-live="polite">
       <p v-if="!result" class="m">ใส่แต้มให้ครบอย่างน้อย {{ count }} ชิ้นก่อน (ตอนนี้มี {{ pool.length }} ชิ้น)</p>
-      <template v-else-if="result.hit">
-        <div class="big">ได้ <b>{{ fmt(result.hit.total) }}</b> แต้ม <span class="m">{{ target.name }} (เกรด {{ target.grade }}) · เกินขั้นต่ำ {{ fmt(result.hit.total - target.min) }} แต้ม</span></div>
-        <table>
-          <thead><tr><th>ชิ้น</th><th>แต้ม</th><th v-if="result.useCost">ราคา</th></tr></thead>
-          <tbody>
-            <tr v-for="r in result.hit.rows" :key="r.i"><td class="nm">{{ label(r.it, r.i) }}</td><td>{{ fmt(r.it.score!) }}</td><td v-if="result.useCost">{{ fmt(r.it.cost!) }}</td></tr>
-          </tbody>
-        </table>
-        <p class="m">
-          ค่าหลอม {{ fmt(FEE * count) }} Galder <span class="m">(ชิ้นละ {{ fmt(FEE) }})</span><template v-if="result.useCost"> · มูลค่าของที่ใช้ไป {{ fmt(result.hit.cost) }}</template>
-        </p>
-      </template>
       <template v-else>
-        <p class="warn">ไม่มีชุด {{ count }} ชิ้นที่ได้ {{ fmt(target.min) }}–{{ fmt(target.max) }} แต้ม</p>
-        <template v-if="result.below">
-          <p>ชุดที่ใกล้ที่สุด: <b>{{ fmt(result.below.total) }}</b> แต้ม ได้ {{ result.below.grade?.name ?? '-' }} ขาดอีก {{ fmt(target.min - result.below.total) }} แต้ม</p>
+        <template v-if="result.rounds.length">
+          <div class="big">หลอมได้ <b>{{ result.rounds.length }}</b> รอบ <span class="m">ได้ {{ target.name }} {{ result.rounds.length }} กล่อง · ค่าหลอมรวม {{ fmt(FEE * count * result.rounds.length) }} Galder<template v-if="result.useCost"> · มูลค่าของที่ใช้ไป {{ fmt(spent) }}</template></span></div>
+          <p v-if="result.rounds.length > 1" class="m">จัดทีละรอบ แต่ละรอบเลือกชุดที่แต้มรวมเกินขั้นต่ำน้อยที่สุด ของแต้มสูงจะได้เหลือไว้ใช้รอบหลัง</p>
           <table>
-            <thead><tr><th>ชิ้น</th><th>แต้ม</th></tr></thead>
+            <thead><tr><th>รอบ</th><th>ของที่ใส่</th><th>แต้มรวม</th></tr></thead>
             <tbody>
-              <tr v-for="r in result.below.rows" :key="r.i"><td class="nm">{{ label(r.it, r.i) }}</td><td>{{ fmt(r.it.score!) }}</td></tr>
+              <tr v-for="(r, k) in result.rounds" :key="k">
+                <td class="nm">{{ k + 1 }}</td>
+                <td><span v-for="(x, j) in r.rows" :key="x.i">{{ j ? ' · ' : '' }}{{ label(x.it, x.i) }} <span class="m">{{ fmt(x.it.score!) }}</span></span></td>
+                <td class="nw">{{ fmt(r.total) }} <span class="m">(+{{ fmt(r.total - target.min) }})</span></td>
+              </tr>
             </tbody>
           </table>
-          <p class="m">ลองเพิ่มของที่แต้มสูงกว่านี้ หรือตีบวก/เจาะรูชิ้นที่มีอยู่ก่อนหลอม</p>
+          <p v-if="result.rest.length" class="m">เหลือ: <span v-for="(x, j) in result.rest" :key="x.i">{{ j ? ', ' : '' }}{{ label(x.it, x.i) }} ({{ fmt(x.it.score!) }})</span></p>
         </template>
-        <p v-else class="m">ทุกชุดได้เกิน {{ fmt(target.max) }} แต้ม ใช้ของที่แต้มน้อยกว่านี้ หรือเลือกกล่องเกรดสูงขึ้น</p>
+        <p v-else class="warn">ไม่มีชุด {{ count }} ชิ้นที่ได้ {{ fmt(target.min) }}–{{ fmt(target.max) }} แต้ม</p>
+        <template v-if="result.below && result.fix">
+          <p>{{ result.rounds.length ? 'รอบถัดไป ชุดที่ใกล้ที่สุด' : 'ชุดที่ใกล้ที่สุด' }}: <b>{{ fmt(result.below.total) }}</b> แต้ม ได้ {{ result.below.grade?.name ?? '-' }} ขาดอีก <b>{{ fmt(result.fix.gap) }}</b> แต้ม</p>
+          <p class="m"><span v-for="(x, j) in result.below.rows" :key="x.i">{{ j ? ' · ' : '' }}{{ label(x.it, x.i) }} {{ fmt(x.it.score!) }}</span></p>
+          <div class="fixes">
+            <div class="h">ทำให้ถึงเกรด {{ target.grade }} ได้โดย</div>
+            <ul>
+              <li v-if="result.fix.refine">ตีบวกของในชุดนี้เพิ่มรวม <b>{{ result.fix.refine }}</b> ขั้น <span class="m">(ขั้นละ 11–12 แต้ม จะแบ่งตีหลายชิ้นก็ได้)</span></li>
+              <li v-if="result.fix.slots">เจาะรูเพิ่มรวม <b>{{ result.fix.slots }}</b> รู <span class="m">(รูละ 40–41 แต้ม ใช้ Akuaregia ได้)</span></li>
+              <li>หาของแต้ม <b>{{ fmt(result.fix.swap.lo) }}–{{ fmt(result.fix.swap.hi) }}</b> มาแทน {{ label(result.fix.swapRow.it, result.fix.swapRow.i) }} ({{ fmt(result.fix.swapRow.it.score!) }})</li>
+            </ul>
+            <p class="m">ตีบวกหรือเจาะรูแล้ว ให้ดูแต้มใหม่จากหน้าต่างหลอมอีกครั้ง</p>
+          </div>
+        </template>
+        <p v-else-if="result.rest.length >= count" class="m">{{ result.rounds.length ? 'ของที่เหลือ' : '' }}ทุกชุดได้เกิน {{ fmt(target.max) }} แต้ม ใช้ของที่แต้มน้อยกว่านี้ หรือเลือกกล่องเกรดสูงขึ้น</p>
       </template>
       <p v-if="noScore.length" class="m warn">ยังไม่มีแต้ม ไม่ได้นับ: {{ noScore.map(({ it, i }) => label(it, i)).join(', ') }}</p>
     </div>
@@ -204,6 +216,8 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 <style>
 .pg-guide .meltc .list { display: flex; flex-direction: column; gap: 6px }
 .pg-guide .meltc .hd, .pg-guide .meltc .it { display: grid; grid-template-columns: 28px minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center }
+.pg-guide .meltc .fixes { border-left: 3px solid var(--accent); padding-left: 12px }
+.pg-guide .meltc .fixes ul { margin: 4px 0; padding-left: 20px }
 .pg-guide .meltc .hd { font-size: .82rem; color: var(--muted); font-weight: 600 }
 .pg-guide .meltc .it input[type=checkbox] { width: 18px; height: 18px; padding: 0; accent-color: var(--accent) }
 .pg-guide .meltc .it.off input:not([type=checkbox]) { opacity: .5 }

@@ -1,12 +1,13 @@
-// Item Melting: grade table and the batch picker used by MeltingCalc.vue.
+// Item Melting: grade table and the batch planners used by MeltingCalc.vue.
 // Grades and boxes: MeltingDropInfo in the Korean client data (28 Jan 2014). Box names: oto.fandom.
+// alti / req: % chance a box gives an Altiverse box / a Stage N Requiem Box (PresentItemParam2, as on the melting page).
 
-export interface Grade { grade: number; min: number; max: number; box: number; name: string }
+export interface Grade { grade: number; min: number; max: number; box: number; name: string; alti: number; req: number }
 
 export const GRADES: Grade[] = [
-  [1, 2101, 32000], [2, 1801, 2100], [3, 1501, 1800], [4, 1201, 1500], [5, 901, 1200],
-  [6, 701, 900], [7, 501, 700], [8, 301, 500], [9, 0, 300],
-].map(([grade, min, max]) => ({ grade, min, max, box: 433064 + grade, name: `${grade} Grade Fusion Box` }))
+  [1, 2101, 32000, 50.0, 0], [2, 1801, 2100, 58.536, 0], [3, 1501, 1800, 46.152, 20.512], [4, 1201, 1500, 38.298, 34.044],
+  [5, 901, 1200, 25.752, 51.504], [6, 701, 900, 10.526, 42.108], [7, 501, 700, 0, 24.488], [8, 301, 500, 0, 13.044], [9, 0, 300, 0, 0],
+].map(([grade, min, max, alti, req]) => ({ grade, min, max, box: 433064 + grade, name: `${grade} Grade Fusion Box`, alti, req }))
 
 export const FEE = 120000 // Galder per item on the live server (the KR files say 60,000)
 export const MAX_ITEMS = 5
@@ -94,4 +95,89 @@ export function gapFixes(scores: number[], min: number, max: number) {
     slots: total + slots * 41 <= max ? slots : null,
     swap: { at: low, lo: scores[low] + gap, hi: scores[low] + max - total },
   }
+}
+
+// The most rounds the items can make. Every round needs `count` items and at least `min` points, so there can be no
+// more than floor(items / count) rounds nor floor(total score / min). When the round-by-round plan already reaches
+// that bound it is kept; otherwise searchMax looks for more rounds until `budgetMs` runs out.
+// proven: the plan is known to have the most rounds possible.
+export function planMax(scores: number[], costs: (number | null)[], count: number, min: number, max: number, budgetMs = 200) {
+  const greedy = planBatches(scores, costs, count, min, max)
+  const usable = scores.filter((s) => s <= max)
+  const bound = Math.min(Math.floor(usable.length / count), min > 0 ? Math.floor(usable.reduce((a, b) => a + b, 0) / min) : Infinity)
+  if (greedy.rounds.length >= bound) return { ...greedy, proven: true }
+  const found = searchMax(usable, count, min, max, performance.now() + budgetMs)
+  if (!found || found.length <= greedy.rounds.length) return { ...greedy, proven: !!found }
+  // Give each score in the found rounds a real item: equal scores are interchangeable, so the cheaper (then earlier)
+  // items go first and the dearer ones are left over.
+  const useCost = greedy.useCost
+  const queue = new Map<number, number[]>()
+  scores.map((_, i) => i)
+    .sort((a, b) => (useCost ? (costs[a] as number) - (costs[b] as number) : 0) || a - b)
+    .forEach((i) => { if (!queue.has(scores[i])) queue.set(scores[i], []); queue.get(scores[i])!.push(i) })
+  const rounds: Pick[] = found
+    .map((vals) => vals.map((v) => queue.get(v)!.shift()!).sort((a, b) => a - b))
+    .map((sel) => ({ sel, total: sel.reduce((a, i) => a + scores[i], 0), cost: useCost ? sel.reduce((a, i) => a + (costs[i] as number), 0) : 0 }))
+    .sort((a, b) => a.total - b.total)
+  const taken = new Set(rounds.flatMap((r) => r.sel))
+  const rest = scores.map((_, i) => i).filter((i) => !taken.has(i))
+  let below: Pick | null = null
+  if (rest.length >= count) {
+    const r = pickBatch(rest.map((i) => scores[i]), rest.map((i) => (useCost ? costs[i] : null)), count, min, max)
+    below = r.below && { ...r.below, sel: r.below.sel.map((j) => rest[j]) }
+  }
+  return { rounds, rest, below, useCost, proven: true }
+}
+
+// Exact search for the most rounds, over how many items share each score (items with the same score are
+// interchangeable, which keeps the number of states small). For the highest score left: either no round uses one of
+// those items, or one round does, with count - 1 more items whose total lands in [min, max]. Results are memoised per
+// state. Returns the rounds as lists of scores, or null when `deadline` (performance.now() time) passes first.
+function searchMax(scores: number[], count: number, min: number, max: number, deadline: number): number[][] | null {
+  const vals = [...new Set(scores)].sort((a, b) => b - a)
+  const cnt = vals.map((v) => scores.filter((s) => s === v).length)
+  const lowest = vals[vals.length - 1] ?? 0
+  type Best = { k: number; b: number[][] }
+  const memo = new Map<string, Best>()
+  const TIMEOUT = {}
+  let ticks = 0
+  const f = (): Best => {
+    const key = cnt.join(',')
+    const known = memo.get(key)
+    if (known) return known
+    if ((++ticks & 255) === 0 && performance.now() > deadline) throw TIMEOUT
+    let n = 0, sum = 0, p = -1
+    cnt.forEach((c, j) => { if (c) { n += c; sum += c * vals[j]; if (p < 0) p = j } })
+    const ub = Math.min(Math.floor(n / count), min > 0 ? Math.floor(sum / min) : Infinity)
+    let best: Best = { k: 0, b: [] }
+    if (ub > 0) {
+      const v = vals[p]
+      cnt[p]--
+      best = f()
+      const pick: number[] = []
+      // choose `left` more items from index j on (scores only get smaller), running total s
+      const walk = (j: number, left: number, s: number) => {
+        if (best.k >= ub) return
+        if (left === 0) {
+          if (s < min || s > max) return
+          const r = f()
+          if (r.k + 1 > best.k) best = { k: r.k + 1, b: [[v, ...pick], ...r.b] }
+          return
+        }
+        for (let q = j; q < vals.length; q++) {
+          if (!cnt[q]) continue
+          if (s + vals[q] * left < min) return
+          if (s + vals[q] + lowest * (left - 1) > max) continue
+          cnt[q]--; pick.push(vals[q])
+          walk(q, left - 1, s + vals[q])
+          pick.pop(); cnt[q]++
+        }
+      }
+      if (best.k < ub) walk(p, count - 1, v)
+      cnt[p]++
+    }
+    memo.set(key, best)
+    return best
+  }
+  try { return f().b } catch (e) { if (e === TIMEOUT) return null; throw e }
 }

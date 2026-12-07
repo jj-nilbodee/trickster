@@ -9,7 +9,7 @@
 // Requiem weapons); then the score is fixed by slots and refine level until the item is compounded.
 import { computed, onMounted, ref, watch } from 'vue'
 import { withBase } from 'vitepress'
-import { FEE, GRADES, MAX_ITEMS, gapFixes, gradeFor, itemScore, planBatches } from './melting'
+import { FEE, GRADES, MAX_ITEMS, gapFixes, gradeFor, itemScore, planMax } from './melting'
 
 const KEY = 'melting-calc-v1'
 
@@ -95,11 +95,14 @@ const label = (it: Item, i: number) => it.name.trim() || `ชิ้นที่ 
 const pool = computed(() => items.value.map((it, i) => ({ it, i })).filter(({ it }) => it.on && whole(it.score) != null))
 const noScore = computed(() => items.value.map((it, i) => ({ it, i })).filter(({ it }) => it.on && whole(it.score) == null && (it.name.trim() || it.cost != null)))
 
+const scoresOf = (p: typeof pool.value) => p.map(({ it }) => it.score as number)
+const costsOf = (p: typeof pool.value) => p.map(({ it }) => whole(it.cost))
+
 const result = computed(() => {
   const p = pool.value
   if (p.length < count.value) return null
   const { min, max } = target.value
-  const plan = planBatches(p.map(({ it }) => it.score as number), p.map(({ it }) => whole(it.cost)), count.value, min, max)
+  const plan = planMax(scoresOf(p), costsOf(p), count.value, min, max)
   const rows = (sel: number[]) => sel.map((j) => p[j])
   const below = plan.below && { ...plan.below, rows: rows(plan.below.sel), grade: gradeFor(plan.below.total) }
   const fix = below && gapFixes(below.rows.map((r) => r.it.score as number), min, max)
@@ -109,11 +112,26 @@ const result = computed(() => {
     below,
     fix: fix && { ...fix, swapRow: below!.rows[fix.swap.at] },
     useCost: plan.useCost,
+    proven: plan.proven,
   }
 })
 const spent = computed(() => (result.value?.rounds || []).reduce((a, r) => a + r.cost, 0))
 
+// Every grade side by side, worked out only while the comparison is open (shorter search budget per grade)
+const cmpOpen = ref(false)
+const compare = computed(() => {
+  const p = pool.value
+  if (!cmpOpen.value || p.length < count.value) return []
+  const s = scoresOf(p), c = costsOf(p)
+  return GRADES.map((g) => {
+    const plan = planMax(s, c, count.value, g.min, g.max, 40)
+    const n = plan.rounds.length
+    return { g, n, proven: plan.proven, alti: (n * g.alti) / 100, req: (n * g.req) / 100 }
+  })
+})
+
 const fmt = (n: number) => n.toLocaleString('en-US')
+const fmt1 = (n: number) => (n ? n.toFixed(1) : '–')
 </script>
 
 <template>
@@ -179,7 +197,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
       <template v-else>
         <template v-if="result.rounds.length">
           <div class="big">หลอมได้ <b>{{ result.rounds.length }}</b> รอบ <span class="m">ได้ {{ target.name }} {{ result.rounds.length }} กล่อง · ค่าหลอมรวม {{ fmt(FEE * count * result.rounds.length) }} Galder<template v-if="result.useCost"> · มูลค่าของที่ใช้ไป {{ fmt(spent) }}</template></span></div>
-          <p v-if="result.rounds.length > 1" class="m">จัดทีละรอบ แต่ละรอบเลือกชุดที่แต้มรวมเกินขั้นต่ำน้อยที่สุด ของแต้มสูงจะได้เหลือไว้ใช้รอบหลัง</p>
+          <p class="m">{{ result.proven ? 'ของชุดนี้หลอมได้มากสุดเท่านี้แล้ว' : 'ค้นไม่ทันเวลา อาจจัดได้มากกว่านี้ ลองลดจำนวนของที่ติ๊กใช้' }}</p>
           <table>
             <thead><tr><th>รอบ</th><th>ของที่ใส่</th><th>แต้มรวม</th></tr></thead>
             <tbody>
@@ -210,6 +228,27 @@ const fmt = (n: number) => n.toLocaleString('en-US')
       </template>
       <p v-if="noScore.length" class="m warn">ยังไม่มีแต้ม ไม่ได้นับ: {{ noScore.map(({ it, i }) => label(it, i)).join(', ') }}</p>
     </div>
+
+    <details class="box cmp" @toggle="cmpOpen = ($event.target as HTMLDetailsElement).open">
+      <summary><b>เทียบทุกเกรด</b> <span class="m">ของชุดนี้หลอมเกรดไหนได้กี่กล่อง</span></summary>
+      <p v-if="pool.length < count" class="m">ใส่แต้มให้ครบอย่างน้อย {{ count }} ชิ้นก่อน</p>
+      <template v-else>
+        <table>
+          <thead><tr><th>เกรด</th><th>หลอมได้</th><th>ค่าหลอม</th><th>กล่อง Altiverse เฉลี่ย</th><th>กล่อง Requiem เฉลี่ย</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="r in compare" :key="r.g.grade" :class="{ cur: r.g.grade === grade }">
+              <td class="nm" data-l="เกรด">{{ r.g.grade }} <span class="m">{{ fmt(r.g.min) }}–{{ fmt(r.g.max) }}</span></td>
+              <td class="nw" data-l="หลอมได้">{{ r.n }} กล่อง<template v-if="!r.proven"> ขึ้นไป</template></td>
+              <td class="nw" data-l="ค่าหลอม">{{ r.n ? fmt(r.n * count * FEE) : '–' }}</td>
+              <td class="nw" data-l="Altiverse เฉลี่ย">{{ fmt1(r.alti) }}</td>
+              <td class="nw" data-l="Requiem เฉลี่ย">{{ fmt1(r.req) }}</td>
+              <td><button v-if="r.n && r.g.grade !== grade" type="button" class="x" @click="grade = r.g.grade">ใช้เกรดนี้</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="m">ค่าเฉลี่ย = จำนวนกล่อง × โอกาสต่อกล่องจากไฟล์เกาหลี (ดู <a href="#compare">หลอมเกรดไหนดี</a>) แต่ละเกรดนับแยกกัน ของชุดเดียวกันหลอมได้แค่เกรดเดียว</p>
+      </template>
+    </details>
   </div>
 </template>
 
@@ -218,6 +257,10 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 .pg-guide .meltc .hd, .pg-guide .meltc .it { display: grid; grid-template-columns: 28px minmax(0, 2.4fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 8px; align-items: center }
 .pg-guide .meltc .fixes { border-left: 3px solid var(--accent); padding-left: 12px }
 .pg-guide .meltc .fixes ul { margin: 4px 0; padding-left: 20px }
+.pg-guide .meltc .cmp > summary { cursor: pointer }
+.pg-guide .meltc .cmp[open] > summary { margin-bottom: 8px }
+.pg-guide .meltc .cmp > * + p { margin-top: 6px }
+.pg-guide .meltc .cmp tr.cur td { background: color-mix(in srgb, var(--accent) 12%, var(--surface)) }
 .pg-guide .meltc .hd { font-size: .82rem; color: var(--muted); font-weight: 600 }
 .pg-guide .meltc .it input[type=checkbox] { width: 18px; height: 18px; padding: 0; accent-color: var(--accent) }
 .pg-guide .meltc .it.off input:not([type=checkbox]) { opacity: .5 }

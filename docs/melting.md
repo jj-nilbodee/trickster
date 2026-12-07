@@ -14,7 +14,7 @@ outline: false
 
 <p class="lead">เอาอุปกรณ์ที่ไม่ใช้แล้วสูงสุด 5 ชิ้นไปหลอมแลกเป็น Fusion Box หนึ่งใบ เกรดกล่องขึ้นกับแต้มรวมของที่ใส่ หน้านี้บอกว่าแต้มคิดยังไง แต่ละเกรดได้อะไร และมีตัวช่วยเลือกของให้ถึงเกรดที่ต้องการโดยใช้แต้มเกินน้อยที่สุด</p>
 
-<ul class="notes"><li>สูตรและตารางมาจากไฟล์เกมเกาหลีวันที่ 28 ม.ค. 2014 (MeltingInfo, MeltingDropInfo และตัวเกมฝั่งผู้เล่น) ชื่อกล่องและ Akuaregia ตาม oto.fandom เซิร์ฟที่เล่นอาจตั้งค่าต่างไป ให้ยึดแต้มที่หน้าต่างหลอมแสดงเป็นหลัก</li><li>ข้ามไปที่: <a href="#calc">ตัวช่วยเลือกของ</a> · <a href="#score">แต้มต่อชิ้น</a> · <a href="#grades">เกรดกล่อง</a> · <a href="#boxes">ของในกล่อง</a></li></ul>
+<ul class="notes"><li>สูตรและตารางมาจากไฟล์เกมเกาหลีวันที่ 28 ม.ค. 2014 (MeltingInfo, MeltingDropInfo และตัวเกมฝั่งผู้เล่น) ชื่อกล่องและ Akuaregia ตาม oto.fandom เซิร์ฟที่เล่นอาจตั้งค่าต่างไป ให้ยึดแต้มที่หน้าต่างหลอมแสดงเป็นหลัก</li><li>ข้ามไปที่: <a href="#calc">ตัวช่วยเลือกของ</a> · <a href="#score">แต้มต่อชิ้น</a> · <a href="#grades">เกรดกล่อง</a> · <a href="#compare">หลอมเกรดไหนดี</a> · <a href="#boxes">ของในกล่อง</a></li></ul>
 
 </header>
 
@@ -35,7 +35,7 @@ outline: false
 
 ## ตัวช่วยเลือกของ
 
-<p class="sub">วางของในหน้าต่างหลอมทีละชิ้นเพื่อดูแต้ม จดไว้ แล้วใส่ด้านล่าง ตัวช่วยจะจัดของเป็นรอบ ๆ ว่าหลอมได้กี่กล่อง แต่ละรอบใช้ชุดที่แต้มรวมเข้าช่วงของเกรดที่เลือกและใกล้แต้มขั้นต่ำที่สุด ถ้ารอบไหนแต้มไม่ถึง จะบอกว่าต้องตีบวก เจาะรู หรือหาของแต้มเท่าไรมาแทน รายการบันทึกไว้ในเบราว์เซอร์นี้ และซิงก์ข้ามเครื่องถ้าล็อกอิน</p>
+<p class="sub">วางของในหน้าต่างหลอมทีละชิ้นเพื่อดูแต้ม จดไว้ แล้วใส่ด้านล่าง ตัวช่วยจะจัดของเป็นรอบ ๆ ให้ได้จำนวนกล่องเกรดที่เลือกมากที่สุด ถ้ารอบไหนแต้มไม่ถึง จะบอกว่าต้องตีบวก เจาะรู หรือหาของแต้มเท่าไรมาแทน เปิด "เทียบทุกเกรด" เพื่อดูว่าของชุดเดียวกันหลอมเกรดอื่นได้กี่กล่อง รายการบันทึกไว้ในเบราว์เซอร์นี้ และซิงก์ข้ามเครื่องถ้าล็อกอิน</p>
 
 <MeltingCalc />
 
@@ -90,6 +90,26 @@ outline: false
 <tr><td class="nm" data-l="เกรด">8</td><td class="nw" data-l="แต้มรวม">301–500</td><td data-l="กล่อง">8 Grade Fusion Box</td><td class="nw" data-l="5 ชิ้น เฉลี่ยชิ้นละ">61+</td></tr>
 <tr><td class="nm" data-l="เกรด">9</td><td class="nw" data-l="แต้มรวม">0–300</td><td data-l="กล่อง">9 Grade Fusion Box</td><td class="nw" data-l="5 ชิ้น เฉลี่ยชิ้นละ">0+</td></tr>
 </tbody></table>
+
+</section>
+
+<section id="compare">
+
+## หลอมเกรดไหนดี
+
+<p class="sub">โอกาสได้ของแต่ละกลุ่มต่อหนึ่งกล่อง รวมจากตารางของในกล่องด้านล่าง (ไฟล์เกาหลี) เกรดสูงไม่ได้ดีกว่าทุกอย่าง: เกรด 2 ได้กล่อง Altiverse บ่อยกว่าเกรด 1 ส่วนเกรด 1 ได้ Akuaregia บ่อยกว่า และกล่อง Requiem ออกบ่อยสุดที่เกรด 5 ซึ่งใช้แต้มน้อยกว่าเกรด 4 ด้วย ตัวช่วยด้านบนบอกได้ว่าของที่มีหลอมได้กี่กล่องในแต่ละเกรด</p>
+
+<div class="xs"><table><thead><tr><th>เกรด</th><th>แต้มรวม</th><th>กล่อง Altiverse</th><th>กล่อง Requiem</th><th>กล่อง Chaos</th><th>Akuaregia</th><th>Requiem Marble</th><th>คูปอง/เช็ค Galder</th><th>ยาและอื่น ๆ</th></tr></thead><tbody>
+<tr><td class="nm" data-l="เกรด">1</td><td class="nw" data-l="แต้มรวม">2,101–32,000</td><td class="nw" data-l="กล่อง Altiverse">50.0%</td><td class="nw" data-l="กล่อง Requiem">–</td><td class="nw" data-l="กล่อง Chaos">–</td><td class="nw" data-l="Akuaregia">36.1%</td><td class="nw" data-l="Requiem Marble">5.6%</td><td class="nw" data-l="คูปอง/เช็ค Galder">8.3%</td><td class="nw" data-l="ยาและอื่น ๆ">–</td></tr>
+<tr><td class="nm" data-l="เกรด">2</td><td class="nw" data-l="แต้มรวม">1,801–2,100</td><td class="nw" data-l="กล่อง Altiverse">58.5%</td><td class="nw" data-l="กล่อง Requiem">–</td><td class="nw" data-l="กล่อง Chaos">–</td><td class="nw" data-l="Akuaregia">29.3%</td><td class="nw" data-l="Requiem Marble">4.9%</td><td class="nw" data-l="คูปอง/เช็ค Galder">7.3%</td><td class="nw" data-l="ยาและอื่น ๆ">–</td></tr>
+<tr><td class="nm" data-l="เกรด">3</td><td class="nw" data-l="แต้มรวม">1,501–1,800</td><td class="nw" data-l="กล่อง Altiverse">46.2%</td><td class="nw" data-l="กล่อง Requiem">20.5%</td><td class="nw" data-l="กล่อง Chaos">–</td><td class="nw" data-l="Akuaregia">20.5%</td><td class="nw" data-l="Requiem Marble">5.1%</td><td class="nw" data-l="คูปอง/เช็ค Galder">7.7%</td><td class="nw" data-l="ยาและอื่น ๆ">–</td></tr>
+<tr><td class="nm" data-l="เกรด">4</td><td class="nw" data-l="แต้มรวม">1,201–1,500</td><td class="nw" data-l="กล่อง Altiverse">38.3%</td><td class="nw" data-l="กล่อง Requiem">34.0%</td><td class="nw" data-l="กล่อง Chaos">–</td><td class="nw" data-l="Akuaregia">17.0%</td><td class="nw" data-l="Requiem Marble">4.3%</td><td class="nw" data-l="คูปอง/เช็ค Galder">6.4%</td><td class="nw" data-l="ยาและอื่น ๆ">–</td></tr>
+<tr><td class="nm" data-l="เกรด">5</td><td class="nw" data-l="แต้มรวม">901–1,200</td><td class="nw" data-l="กล่อง Altiverse">25.8%</td><td class="nw" data-l="กล่อง Requiem">51.5%</td><td class="nw" data-l="กล่อง Chaos">–</td><td class="nw" data-l="Akuaregia">8.6%</td><td class="nw" data-l="Requiem Marble">5.2%</td><td class="nw" data-l="คูปอง/เช็ค Galder">9.0%</td><td class="nw" data-l="ยาและอื่น ๆ">–</td></tr>
+<tr><td class="nm" data-l="เกรด">6</td><td class="nw" data-l="แต้มรวม">701–900</td><td class="nw" data-l="กล่อง Altiverse">10.5%</td><td class="nw" data-l="กล่อง Requiem">42.1%</td><td class="nw" data-l="กล่อง Chaos">14.0%</td><td class="nw" data-l="Akuaregia">7.0%</td><td class="nw" data-l="Requiem Marble">5.3%</td><td class="nw" data-l="คูปอง/เช็ค Galder">10.5%</td><td class="nw" data-l="ยาและอื่น ๆ">10.5%</td></tr>
+<tr><td class="nm" data-l="เกรด">7</td><td class="nw" data-l="แต้มรวม">501–700</td><td class="nw" data-l="กล่อง Altiverse">–</td><td class="nw" data-l="กล่อง Requiem">24.5%</td><td class="nw" data-l="กล่อง Chaos">32.7%</td><td class="nw" data-l="Akuaregia">–</td><td class="nw" data-l="Requiem Marble">6.1%</td><td class="nw" data-l="คูปอง/เช็ค Galder">12.2%</td><td class="nw" data-l="ยาและอื่น ๆ">24.5%</td></tr>
+<tr><td class="nm" data-l="เกรด">8</td><td class="nw" data-l="แต้มรวม">301–500</td><td class="nw" data-l="กล่อง Altiverse">–</td><td class="nw" data-l="กล่อง Requiem">13.0%</td><td class="nw" data-l="กล่อง Chaos">43.5%</td><td class="nw" data-l="Akuaregia">–</td><td class="nw" data-l="Requiem Marble">–</td><td class="nw" data-l="คูปอง/เช็ค Galder">26.1%</td><td class="nw" data-l="ยาและอื่น ๆ">17.4%</td></tr>
+<tr><td class="nm" data-l="เกรด">9</td><td class="nw" data-l="แต้มรวม">0–300</td><td class="nw" data-l="กล่อง Altiverse">–</td><td class="nw" data-l="กล่อง Requiem">–</td><td class="nw" data-l="กล่อง Chaos">29.0%</td><td class="nw" data-l="Akuaregia">–</td><td class="nw" data-l="Requiem Marble">–</td><td class="nw" data-l="คูปอง/เช็ค Galder">25.8%</td><td class="nw" data-l="ยาและอื่น ๆ">45.2%</td></tr>
+</tbody></table></div>
 
 </section>
 

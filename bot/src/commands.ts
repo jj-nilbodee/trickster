@@ -16,6 +16,7 @@ import {
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
 import { handleLeave, leavePanelMessage } from "./leave.js";
+import { fixScoreAction, handleScores, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -23,6 +24,7 @@ export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.j
 
 const STRING = 3,
   INTEGER = 4,
+  BOOLEAN = 5,
   USER = 6;
 
 const characterOption = (required: boolean) => ({
@@ -97,7 +99,7 @@ export const COMMANDS = [
   },
   {
     name: "panel",
-    description: "ตั้งแผงปุ่มถาวรในช่องนี้ ลงทะเบียนหรือลาวอร์ (สำหรับแอดมิน)",
+    description: "ตั้งแผงปุ่มถาวรในช่องนี้ ลงทะเบียน ลาวอร์ หรือส่งคะแนนวอร์ (สำหรับแอดมิน)",
     ...GUILD_ONLY,
     default_member_permissions: String(1 << 5), // Manage Server
     options: [
@@ -109,8 +111,31 @@ export const COMMANDS = [
         choices: [
           { name: "ลงทะเบียน", value: "register" },
           { name: "ลาวอร์", value: "leave" },
+          { name: "คะแนนวอร์ (บอทอ่านรูปในช่องนี้)", value: "scores" },
         ],
       },
+    ],
+  },
+  {
+    name: "warscore",
+    description: "แก้หรือยกเลิกคะแนนวอร์จากรูป (สำหรับแอดมิน)",
+    ...GUILD_ONLY,
+    default_member_permissions: String(1 << 5), // Manage Server
+    options: [
+      { type: STRING, name: "message", description: "ลิงก์ข้อความที่มีรูป (คลิกขวา > Copy Message Link)", required: true },
+      { type: INTEGER, name: "score", description: "คะแนนที่ถูกต้อง", required: false, min_value: 0 },
+      {
+        type: STRING,
+        name: "war",
+        description: "วอร์ไหน (ว่างไว้ = ตามที่บอทอ่าน)",
+        required: false,
+        choices: [
+          { name: "วอร์ตีปราสาท (เสาร์)", value: "castle" },
+          { name: "วอร์พิทักษ์หิน (อาทิตย์)", value: "stone" },
+        ],
+      },
+      { type: INTEGER, name: "picture", description: "รูปที่เท่าไหร่ในข้อความ (ว่างไว้ = รูปแรก)", required: false, min_value: 1, max_value: 10 },
+      { type: BOOLEAN, name: "remove", description: "ยกเลิกคะแนนรูปนี้", required: false },
     ],
   },
   {
@@ -144,6 +169,7 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
   if (i.type === InteractionType.MESSAGE_COMPONENT || i.type === InteractionType.MODAL_SUBMIT) {
     const cid = i.data.custom_id ?? "";
     if (cid.startsWith("leave:")) return handleLeave(i, d);
+    if (cid.startsWith("ws:")) return handleScores(i, d);
     return handlePanel(i, d);
   }
   if (i.type !== InteractionType.APPLICATION_COMMAND) return { response: msg("ไม่รู้จักคำสั่งนี้") };
@@ -176,12 +202,32 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       return { response: partyLinkResponse(d, i) };
     case "panel": {
       const channelId = i.channel_id!;
-      const leave = opt<string>("type") === "leave";
+      const type = opt<string>("type") ?? "register";
       return deferred(i, d, async () => {
+        if (type === "scores") {
+          if (!d.scores) return { content: "ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน (ต้องรัน SQL ส่วน war_scores ก่อน)" };
+          await d.discord.createMessage(channelId, scorePanelMessage());
+          // Start reading from pictures posted after the panel
+          await d.scores.setChannel(guildId, channelId, snowflakeAt(d.now ? d.now() : new Date()));
+          return { content: "ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปที่ส่งในช่องนี้ทุก 5 นาที (ย้ายช่อง: ใช้ /panel type:คะแนนวอร์ ในช่องใหม่)" };
+        }
+        const leave = type === "leave";
         await d.discord.createMessage(channelId, leave ? leavePanelMessage() : panelMessage());
         const again = leave ? "/panel type:ลาวอร์" : "/panel";
         return { content: `ตั้งแผงปุ่ม${leave ? "ลาวอร์" : ""}แล้ว ✅ ถ้าอยากย้ายช่อง ลบข้อความเดิมแล้วใช้ ${again} ในช่องใหม่` };
       });
+    }
+    case "warscore": {
+      const scores = d.scores;
+      if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
+      const input = {
+        message: opt<string>("message") ?? "",
+        score: opt<number>("score"),
+        war: opt<WarType>("war"),
+        picture: opt<number>("picture"),
+        remove: opt<boolean>("remove") === true,
+      };
+      return deferred(i, d, () => fixScoreAction(scores, input));
     }
     case "unregister": {
       const target = opt<string>("member") ?? userId;

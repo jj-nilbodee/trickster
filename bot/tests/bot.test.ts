@@ -80,6 +80,13 @@ class FakeDiscord implements DiscordApi {
   }
   posted: { channel: string; message: any }[] = [];
   async createMessageWithFile() {}
+  async listMessages() {
+    return [];
+  }
+  async addReaction() {}
+  async reactionUsers() {
+    return [];
+  }
   async createMessage(channel: string, message: object) {
     this.posted.push({ channel, message });
   }

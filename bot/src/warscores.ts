@@ -1,0 +1,670 @@
+// War scores (คะแนนวอร์): members post a screenshot of their war score in one channel.
+// Supabase pg_cron calls api/warscore-cron every 5 minutes; the bot reads new pictures with Gemini,
+// files each score under that weekend's war (Saturday = ตีปราสาท, Sunday = พิทักษ์หิน) and reacts
+// under the message so the poster knows how it went. A button panel shows rankings and each member's history.
+import { createHash } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
+import { activeMembers, deferred, msg, type Deps, type Handled, type Interaction } from "./actions.js";
+import { EPHEMERAL, InteractionType, ResponseType, type DiscordApi, type DiscordMessage } from "./discord.js";
+import { thaiDate, thaiToday } from "./leave.js";
+import type { Store } from "./db.js";
+
+export type WarType = "castle" | "stone";
+export const WAR_NAME: Record<WarType, string> = { castle: "วอร์ตีปราสาท", stone: "วอร์พิทักษ์หิน" };
+const WAR_EMOJI: Record<WarType, string> = { castle: "🏰", stone: "🪨" };
+/** Day of the week each war is on (0 = Sunday). */
+const WAR_WEEKDAY: Record<WarType, number> = { castle: 6, stone: 0 };
+
+/** counted: in the rankings · review: an admin should look · the rest never count */
+export type ScoreStatus = "counted" | "review" | "duplicate" | "cancelled" | "rejected";
+
+export interface WarScore {
+  guild_id: string;
+  channel_id: string;
+  message_id: string;
+  /** Position of the picture in the message (a message can hold several). */
+  idx: number;
+  user_id: string;
+  image_url: string;
+  image_hash: string;
+  war_type: WarType | null;
+  war_date: string | null; // YYYY-MM-DD, Thai date
+  score: number | null;
+  status: ScoreStatus;
+  note: string;
+  posted_at: string; // ISO time of the Discord message
+}
+
+export interface ScoreChannel {
+  guild_id: string;
+  channel_id: string;
+  last_message_id: string | null;
+}
+
+export interface WarScoreStore {
+  channels(): Promise<ScoreChannel[]>;
+  setChannel(guildId: string, channelId: string, lastMessageId: string | null): Promise<void>;
+  setLastMessage(guildId: string, messageId: string): Promise<void>;
+  /** Message ids (of these) that already have rows. */
+  processed(messageIds: string[]): Promise<Set<string>>;
+  hashSeen(guildId: string, hash: string): Promise<boolean>;
+  insert(rows: WarScore[]): Promise<void>;
+  /** Rows of these messages that still count or wait for review. */
+  live(messageIds: string[]): Promise<WarScore[]>;
+  /** Live rows posted after this message id (snowflake), for spotting deleted messages and ❌. */
+  liveSince(guildId: string, channelId: string, fromMessageId: string): Promise<WarScore[]>;
+  setStatus(messageId: string, status: ScoreStatus, note: string, idx?: number): Promise<void>;
+  setScore(messageId: string, idx: number, patch: Partial<Pick<WarScore, "score" | "war_type" | "war_date" | "status" | "note">>): Promise<void>;
+  /** Counted rows from this date on (all members, or one). */
+  counted(guildId: string, from: string, userId?: string): Promise<WarScore[]>;
+  /** Rows that wait for an admin. */
+  pending(guildId: string): Promise<WarScore[]>;
+  get(messageId: string, idx: number): Promise<WarScore | null>;
+}
+
+const COLS = "guild_id,channel_id,message_id,idx,user_id,image_url,image_hash,war_type,war_date,score,status,note,posted_at";
+
+export class SupabaseWarScoreStore implements WarScoreStore {
+  private sb: SupabaseClient;
+  constructor(url: string, serviceKey: string) {
+    this.sb = createClient(url, serviceKey, { auth: { persistSession: false } });
+  }
+  async channels() {
+    const { data, error } = await this.sb.from("score_channels").select("guild_id,channel_id,last_message_id");
+    if (error) throw error;
+    return (data ?? []) as ScoreChannel[];
+  }
+  async setChannel(guildId: string, channelId: string, lastMessageId: string | null) {
+    const { error } = await this.sb
+      .from("score_channels")
+      .upsert({ guild_id: guildId, channel_id: channelId, last_message_id: lastMessageId }, { onConflict: "guild_id" });
+    if (error) throw error;
+  }
+  async setLastMessage(guildId: string, messageId: string) {
+    const { error } = await this.sb.from("score_channels").update({ last_message_id: messageId }).eq("guild_id", guildId);
+    if (error) throw error;
+  }
+  async processed(messageIds: string[]) {
+    if (!messageIds.length) return new Set<string>();
+    const { data, error } = await this.sb.from("war_scores").select("message_id").in("message_id", messageIds);
+    if (error) throw error;
+    return new Set((data ?? []).map((r) => r.message_id as string));
+  }
+  async hashSeen(guildId: string, hash: string) {
+    const { count, error } = await this.sb
+      .from("war_scores")
+      .select("message_id", { count: "exact", head: true })
+      .eq("guild_id", guildId)
+      .eq("image_hash", hash)
+      .neq("status", "duplicate");
+    if (error) throw error;
+    return (count ?? 0) > 0;
+  }
+  async insert(rows: WarScore[]) {
+    if (!rows.length) return;
+    const { error } = await this.sb.from("war_scores").upsert(rows, { onConflict: "message_id,idx", ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  async live(messageIds: string[]) {
+    if (!messageIds.length) return [];
+    const { data, error } = await this.sb.from("war_scores").select(COLS).in("message_id", messageIds).in("status", ["counted", "review"]);
+    if (error) throw error;
+    return (data ?? []) as WarScore[];
+  }
+  async liveSince(guildId: string, channelId: string, fromMessageId: string) {
+    // Snowflakes grow with time, and so does posted_at: compare on the time the id encodes
+    const { data, error } = await this.sb
+      .from("war_scores")
+      .select(COLS)
+      .eq("guild_id", guildId)
+      .eq("channel_id", channelId)
+      .in("status", ["counted", "review"])
+      .gte("posted_at", snowflakeTime(fromMessageId).toISOString())
+      .limit(500);
+    if (error) throw error;
+    return (data ?? []) as WarScore[];
+  }
+  async setStatus(messageId: string, status: ScoreStatus, note: string, idx?: number) {
+    let q = this.sb.from("war_scores").update({ status, note }).eq("message_id", messageId);
+    if (idx !== undefined) q = q.eq("idx", idx);
+    const { error } = await q;
+    if (error) throw error;
+  }
+  async setScore(messageId: string, idx: number, patch: Partial<WarScore>) {
+    const { error } = await this.sb.from("war_scores").update(patch).eq("message_id", messageId).eq("idx", idx);
+    if (error) throw error;
+  }
+  async counted(guildId: string, from: string, userId?: string) {
+    let q = this.sb.from("war_scores").select(COLS).eq("guild_id", guildId).eq("status", "counted").gte("war_date", from);
+    if (userId) q = q.eq("user_id", userId);
+    const { data, error } = await q.order("posted_at").limit(5000);
+    if (error) throw error;
+    return (data ?? []) as WarScore[];
+  }
+  async pending(guildId: string) {
+    const { data, error } = await this.sb
+      .from("war_scores")
+      .select(COLS)
+      .eq("guild_id", guildId)
+      .eq("status", "review")
+      .order("posted_at")
+      .limit(25);
+    if (error) throw error;
+    return (data ?? []) as WarScore[];
+  }
+  async get(messageId: string, idx: number) {
+    const { data, error } = await this.sb.from("war_scores").select(COLS).eq("message_id", messageId).eq("idx", idx).maybeSingle();
+    if (error) throw error;
+    return (data as WarScore | null) ?? null;
+  }
+}
+
+// ---------- Dates ----------
+
+const DISCORD_EPOCH = 1420070400000n;
+export function snowflakeTime(id: string): Date {
+  return new Date(Number((BigInt(id) >> 22n) + DISCORD_EPOCH));
+}
+/** The smallest snowflake for a moment in time (for "after" queries). */
+export function snowflakeAt(t: Date): string {
+  return String((BigInt(t.getTime()) - DISCORD_EPOCH) << 22n);
+}
+const weekday = (date: string) => new Date(date + "T00:00:00Z").getUTCDay();
+function addDays(date: string, n: number): string {
+  const d = new Date(date + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The war of this type on or before the day the picture was posted (Thai time). */
+export function warDateFor(type: WarType, postedAt: Date): string {
+  const day = thaiToday(postedAt);
+  const back = (weekday(day) - WAR_WEEKDAY[type] + 7) % 7;
+  return addDays(day, -back);
+}
+
+/** Which war a picture belongs to: what Gemini saw, or else the day it was posted (Sat/Sun only). */
+export function resolveWar(seen: WarType | null, postedAt: Date): { type: WarType; date: string } | null {
+  if (seen) return { type: seen, date: warDateFor(seen, postedAt) };
+  const day = thaiToday(postedAt);
+  const wd = weekday(day);
+  if (wd === WAR_WEEKDAY.castle) return { type: "castle", date: day };
+  if (wd === WAR_WEEKDAY.stone) return { type: "stone", date: day };
+  return null;
+}
+
+// ---------- Reading the picture ----------
+
+export interface Reading {
+  war_type: WarType | null;
+  score: number | null;
+  character_name: string;
+  confident: boolean;
+}
+
+export type ScoreReader = (image: Uint8Array, mimeType: string) => Promise<Reading>;
+
+/** Gemini said "too many requests" (free tier limit): stop for now, the next run carries on. */
+export class RateLimited extends Error {}
+
+export const READ_PROMPT = `This is a screenshot from the online game Trickster Online, posted by a guild member to report their guild war score.
+There are two kinds of guild war:
+- "castle": the castle siege war (วอร์ตีปราสาท), held on Saturdays
+- "stone": the guardian stone war (วอร์พิทักษ์หิน), held on Sundays
+Read the screenshot and answer:
+- war_type: "castle" or "stone" if the screen shows which war it is, "unknown" if it doesn't, "not_score" if this is not a war score screen at all
+- score: the member's own war score as a whole number (no commas or dots), or null if you can't read it
+- character_name: the character name shown next to the score, or "" if none
+- confident: true only if the score digits are clearly readable and you are sure it is the member's own score`;
+
+const RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    war_type: { type: "STRING", enum: ["castle", "stone", "unknown", "not_score"] },
+    score: { type: "INTEGER", nullable: true },
+    character_name: { type: "STRING" },
+    confident: { type: "BOOLEAN" },
+  },
+  required: ["war_type", "score", "character_name", "confident"],
+};
+
+export function parseReading(text: string): Reading {
+  const j = JSON.parse(text) as { war_type?: string; score?: unknown; character_name?: unknown; confident?: unknown };
+  const notScore = j.war_type === "not_score";
+  const score = typeof j.score === "number" && Number.isFinite(j.score) && j.score >= 0 ? Math.round(j.score) : null;
+  return {
+    war_type: j.war_type === "castle" || j.war_type === "stone" ? j.war_type : null,
+    score: notScore ? null : score,
+    character_name: typeof j.character_name === "string" ? j.character_name.trim().slice(0, 40) : "",
+    confident: !notScore && j.confident === true,
+  };
+}
+
+export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+
+export function geminiReader(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetcher: typeof fetch = fetch): ScoreReader {
+  return async (image, mimeType) => {
+    const res = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: READ_PROMPT }, { inline_data: { mime_type: mimeType, data: Buffer.from(image).toString("base64") } }] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA },
+      }),
+      signal: AbortSignal.timeout(45000),
+    });
+    if (res.status === 429) throw new RateLimited(await res.text());
+    if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+    const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    if (!text) throw new Error("Gemini gave no answer");
+    return parseReading(text);
+  };
+}
+
+// ---------- The sweep ----------
+
+export const REACT = { counted: "✅", review: "❓", duplicate: "🔁", rejected: "🚫", cancelled: "🗑️" } as const;
+const CANCEL = "❌";
+/** Pictures read per run, to stay under the free tier's per-minute limit and the function's time limit. */
+export const MAX_IMAGES_PER_RUN = 8;
+/** How far back ❌ and deleted messages still cancel a score. */
+const WATCH_DAYS = 7;
+
+const isImage = (a: { content_type?: string; filename: string }) =>
+  (a.content_type ?? "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(a.filename);
+const normName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+export interface SweepDeps {
+  store: WarScoreStore;
+  members: Store;
+  discord: DiscordApi;
+  read: ScoreReader;
+  fetchImage?: (url: string) => Promise<{ data: Uint8Array; type: string }>;
+  now?: () => Date;
+}
+
+async function defaultFetchImage(url: string) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`image ${res.status}`);
+  return { data: new Uint8Array(await res.arrayBuffer()), type: res.headers.get("content-type") ?? "image/png" };
+}
+
+const fmt = (n: number) => n.toLocaleString("en-US");
+
+/** One picture → one row. Throws RateLimited when Gemini is out of quota. */
+async function readOne(
+  d: SweepDeps,
+  m: DiscordMessage,
+  idx: number,
+  url: string,
+  guildId: string,
+  isMember: boolean,
+): Promise<WarScore> {
+  const posted = new Date(m.timestamp);
+  const row: WarScore = {
+    guild_id: guildId,
+    channel_id: m.channel_id,
+    message_id: m.id,
+    idx,
+    user_id: m.author.id,
+    image_url: url,
+    image_hash: "",
+    war_type: null,
+    war_date: null,
+    score: null,
+    status: "review",
+    note: "",
+    posted_at: posted.toISOString(),
+  };
+  const img = await (d.fetchImage ?? defaultFetchImage)(url);
+  row.image_hash = createHash("sha256").update(img.data).digest("hex");
+  if (!isMember) return { ...row, status: "rejected", note: "ไม่มียศสมาชิกกิลด์" };
+  if (await d.store.hashSeen(guildId, row.image_hash)) return { ...row, status: "duplicate", note: "รูปนี้เคยส่งแล้ว" };
+
+  const r = await d.read(img.data, img.type);
+  const war = resolveWar(r.war_type, posted);
+  row.war_type = war?.type ?? null;
+  row.war_date = war?.date ?? null;
+  row.score = r.score;
+  const problems: string[] = [];
+  if (r.score === null) problems.push("อ่านคะแนนไม่ออก");
+  else if (!r.confident) problems.push("ไม่แน่ใจตัวเลข");
+  if (!war) problems.push("ไม่รู้ว่าเป็นวอร์ไหน");
+  if (r.character_name) {
+    const me = await d.members.get(guildId, m.author.id).catch(() => null);
+    if (me && normName(me.name) && normName(r.character_name) !== normName(me.name))
+      problems.push(`ชื่อในรูป (${r.character_name}) ไม่ตรงกับที่ลงทะเบียน (${me.name})`);
+  }
+  return { ...row, status: problems.length ? "review" : "counted", note: problems.join(", ") };
+}
+
+function replyFor(rows: WarScore[]): string {
+  return rows
+    .map((r) => {
+      const war = r.war_type && r.war_date ? `${WAR_EMOJI[r.war_type]} ${WAR_NAME[r.war_type]} ${thaiDate(r.war_date)}` : "";
+      switch (r.status) {
+        case "counted":
+          return `${REACT.counted} บันทึก **${fmt(r.score!)}** คะแนน · ${war}`;
+        case "review":
+          return `${REACT.review} รอแอดมินตรวจ${r.score !== null ? ` (อ่านได้ ${fmt(r.score)})` : ""}: ${r.note}`;
+        case "duplicate":
+          return `${REACT.duplicate} รูปนี้เคยส่งแล้ว ไม่นับซ้ำ`;
+        default:
+          return `${REACT.rejected} ไม่นับ: ${r.note}`;
+      }
+    })
+    .join("\n");
+}
+
+async function safe(p: Promise<unknown>, what: string) {
+  try {
+    await p;
+  } catch (e) {
+    console.error(what, e);
+  }
+}
+
+/** Read new pictures in one guild's score channel, and cancel scores whose message was deleted or got ❌ from its poster. */
+export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { images: number }) {
+  const now = d.now ? d.now() : new Date();
+  const result = { read: 0, cancelled: 0, limited: false };
+
+  // 1. New messages, oldest first
+  const after = ch.last_message_id ?? snowflakeAt(new Date(now.getTime() - 3600_000));
+  const fresh = (await d.discord.listMessages(ch.channel_id, { after, limit: 100 }))
+    .filter((m) => !m.author.bot)
+    .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+  let members: Set<string> | null = null;
+  const done = await d.store.processed(fresh.map((m) => m.id));
+  let last = ch.last_message_id;
+  for (const m of fresh) {
+    const pics = m.attachments.filter(isImage);
+    if (pics.length && !done.has(m.id)) {
+      if (budget.images < pics.length) break;
+      members ??= await d.discord.memberIdsWithRole(ch.guild_id, GUILD_ROLE()).catch(() => null);
+      const rows: WarScore[] = [];
+      try {
+        for (const [idx, a] of pics.entries()) rows.push(await readOne(d, m, idx, a.url, ch.guild_id, !members || members.has(m.author.id)));
+      } catch (e) {
+        if (e instanceof RateLimited) {
+          result.limited = true;
+          break;
+        }
+        console.error("reading score failed", m.id, e);
+        rows.length = 0;
+        rows.push({
+          guild_id: ch.guild_id, channel_id: ch.channel_id, message_id: m.id, idx: 0, user_id: m.author.id,
+          image_url: pics[0].url, image_hash: "", war_type: null, war_date: null, score: null,
+          status: "review", note: "บอทอ่านรูปไม่สำเร็จ", posted_at: new Date(m.timestamp).toISOString(),
+        });
+      }
+      await d.store.insert(rows);
+      budget.images -= pics.length;
+      result.read += pics.length;
+      const emojis = [...new Set(rows.map((r) => REACT[r.status as keyof typeof REACT]))];
+      for (const e of emojis) await safe(d.discord.addReaction(ch.channel_id, m.id, e), "reacting failed");
+      await safe(
+        d.discord.createMessage(ch.channel_id, {
+          content: replyFor(rows),
+          message_reference: { message_id: m.id, fail_if_not_exists: false },
+          allowed_mentions: { parse: [] },
+          flags: 1 << 12, // silent
+        }),
+        "replying failed",
+      );
+    }
+    last = m.id;
+  }
+  if (last && last !== ch.last_message_id) await d.store.setLastMessage(ch.guild_id, last);
+
+  // 2. Deleted messages and ❌ from the poster cancel the score
+  const since = snowflakeAt(new Date(now.getTime() - WATCH_DAYS * 86400_000));
+  const watched = await d.store.liveSince(ch.guild_id, ch.channel_id, since);
+  if (watched.length) {
+    const recent = await d.discord.listMessages(ch.channel_id, { limit: 100 });
+    const byId = new Map(recent.map((m) => [m.id, m]));
+    const oldest = recent.length === 100 ? recent.reduce((a, m) => (BigInt(m.id) < BigInt(a) ? m.id : a), recent[0].id) : "0";
+    for (const id of new Set(watched.map((w) => w.message_id))) {
+      const m = byId.get(id);
+      const poster = watched.find((w) => w.message_id === id)!.user_id;
+      if (!m) {
+        if (BigInt(id) >= BigInt(oldest)) {
+          await d.store.setStatus(id, "cancelled", "ลบข้อความแล้ว");
+          result.cancelled++;
+        }
+        continue;
+      }
+      if (!m.reactions?.some((r) => r.emoji.name === CANCEL)) continue;
+      const who = await d.discord.reactionUsers(ch.channel_id, id, CANCEL).catch(() => [] as string[]);
+      if (!who.includes(poster)) continue;
+      await d.store.setStatus(id, "cancelled", "เจ้าของกด ❌");
+      await safe(d.discord.addReaction(ch.channel_id, id, REACT.cancelled), "reacting failed");
+      result.cancelled++;
+    }
+  }
+  return result;
+}
+
+const GUILD_ROLE = () => process.env.GUILD_MEMBER_ROLE_ID || "1574339940320546857";
+
+export async function runScoreSweep(d: SweepDeps) {
+  const budget = { images: MAX_IMAGES_PER_RUN };
+  const out: Record<string, unknown> = {};
+  for (const ch of await d.store.channels()) {
+    try {
+      out[ch.guild_id] = await sweepChannel(d, ch, budget);
+    } catch (e) {
+      console.error("score sweep failed", ch.guild_id, e);
+      out[ch.guild_id] = { error: String(e) };
+    }
+  }
+  return out;
+}
+
+// ---------- Rankings and history ----------
+
+/** One score per member per war: the newest counted picture wins (a new picture corrects the old one). */
+export function effectiveScores(rows: WarScore[]): WarScore[] {
+  const best = new Map<string, WarScore>();
+  for (const r of rows) {
+    if (r.status !== "counted" || r.score === null || !r.war_type || !r.war_date) continue;
+    const k = `${r.user_id}|${r.war_type}|${r.war_date}`;
+    const prev = best.get(k);
+    if (!prev || prev.posted_at < r.posted_at || (prev.posted_at === r.posted_at && prev.idx < r.idx)) best.set(k, r);
+  }
+  return [...best.values()];
+}
+
+export interface Performance {
+  type: WarType;
+  /** Newest first: date and score */
+  wars: { date: string; score: number }[];
+  average: number;
+  /** Newest score minus the one before, or null with fewer than two wars. */
+  change: number | null;
+}
+
+export function performance(rows: WarScore[], userId: string, count = 8): Performance[] {
+  const mine = effectiveScores(rows).filter((r) => r.user_id === userId);
+  return (["castle", "stone"] as WarType[]).map((type) => {
+    const wars = mine
+      .filter((r) => r.war_type === type)
+      .sort((a, b) => b.war_date!.localeCompare(a.war_date!))
+      .slice(0, count)
+      .map((r) => ({ date: r.war_date!, score: r.score! }));
+    const average = wars.length ? Math.round(wars.reduce((s, w) => s + w.score, 0) / wars.length) : 0;
+    return { type, wars, average, change: wars.length >= 2 ? wars[0].score - wars[1].score : null };
+  });
+}
+
+// ---------- Panel ----------
+
+const ACTION_ROW = 1,
+  BUTTON = 2;
+const PRIMARY = 1,
+  SECONDARY = 2;
+
+export function scorePanelMessage() {
+  return {
+    embeds: [
+      {
+        title: "⚔️ ส่งคะแนนวอร์",
+        color: 0xc0392b,
+        description: [
+          "แปะรูปหน้าคะแนนวอร์ในช่องนี้ได้เลย ไม่ต้องพิมพ์อะไร",
+          "บอทจะอ่านรูปทุก 5 นาที แล้วกดอีโมจิใต้ข้อความ",
+          `${REACT.counted} บันทึกแล้ว · ${REACT.review} รอแอดมินตรวจ · ${REACT.duplicate} รูปซ้ำ · ${REACT.rejected} ไม่นับ`,
+          "",
+          `🏰 วันเสาร์ = ${WAR_NAME.castle} · 🪨 วันอาทิตย์ = ${WAR_NAME.stone}`,
+          `ส่งหลายรูปในวอร์เดียวกัน ใช้รูปล่าสุด · บอทอ่านผิด กด ${CANCEL} ใต้รูปตัวเอง แล้วส่งใหม่`,
+        ].join("\n"),
+      },
+    ],
+    components: [
+      {
+        type: ACTION_ROW,
+        components: [
+          { type: BUTTON, style: PRIMARY, label: "อันดับวอร์ตีปราสาท", emoji: { name: "🏰" }, custom_id: "ws:rank:castle" },
+          { type: BUTTON, style: PRIMARY, label: "อันดับวอร์พิทักษ์หิน", emoji: { name: "🪨" }, custom_id: "ws:rank:stone" },
+          { type: BUTTON, style: SECONDARY, label: "performance ของฉัน", emoji: { name: "👤" }, custom_id: "ws:me" },
+        ],
+      },
+      {
+        type: ACTION_ROW,
+        components: [{ type: BUTTON, style: SECONDARY, label: "รายการรอตรวจ (แอดมิน)", emoji: { name: "❓" }, custom_id: "ws:pending" }],
+      },
+    ],
+    allowed_mentions: { parse: [] },
+  };
+}
+
+const MANAGE_GUILD = 1n << 5n,
+  ADMINISTRATOR = 1n << 3n;
+export const isAdmin = (p?: string) => !!p && ((BigInt(p) & MANAGE_GUILD) !== 0n || (BigInt(p) & ADMINISTRATOR) !== 0n);
+
+function trimLines(lines: string[], max = 4000): string {
+  let out = "";
+  for (const l of lines) {
+    if (out.length + l.length + 1 > max) return out + "\n…";
+    out += (out ? "\n" : "") + l;
+  }
+  return out;
+}
+
+export async function rankingReply(d: Deps, store: WarScoreStore, guildId: string, type: WarType, today: string) {
+  const rows = effectiveScores(await store.counted(guildId, addDays(today, -60))).filter((r) => r.war_type === type);
+  if (!rows.length) return { content: `ยังไม่มีคะแนน${WAR_NAME[type]}` };
+  const date = rows.map((r) => r.war_date!).sort().at(-1)!;
+  const members = await activeMembers(d, guildId);
+  const byUser = new Map(members.map((m) => [m.user_id, m]));
+  const war = rows.filter((r) => r.war_date === date && byUser.has(r.user_id)).sort((a, b) => b.score! - a.score!);
+  const missing = members.filter((m) => !war.some((r) => r.user_id === m.user_id));
+  const leaves = d.leaves ? await d.leaves.list(guildId, date).catch(() => []) : [];
+  const onLeave = new Set(leaves.filter((l) => l.war_date === date).map((l) => l.user_id));
+  const medal = ["🥇", "🥈", "🥉"];
+  const lines = war.map((r, n) => {
+    const m = byUser.get(r.user_id)!;
+    return `${medal[n] ?? `\`${String(n + 1).padStart(2)}\``} ${STAT_EMOJI[CHARACTERS[m.char_id].stat]} **${m.name}** · ${fmt(r.score!)}`;
+  });
+  const total = war.reduce((s, r) => s + r.score!, 0);
+  const fields = [];
+  const absent = missing.filter((m) => !onLeave.has(m.user_id)).map((m) => m.name);
+  const leave = missing.filter((m) => onLeave.has(m.user_id)).map((m) => m.name);
+  if (absent.length) fields.push({ name: `ยังไม่ส่ง (${absent.length})`, value: absent.join(", ").slice(0, 1024) });
+  if (leave.length) fields.push({ name: `🏳️ ลา (${leave.length})`, value: leave.join(", ").slice(0, 1024) });
+  return {
+    content: "",
+    embeds: [
+      {
+        title: `${WAR_EMOJI[type]} ${WAR_NAME[type]} ${thaiDate(date)}`,
+        color: 0xc0392b,
+        description: trimLines(lines) || "ยังไม่มีสมาชิกส่งคะแนน",
+        fields,
+        footer: { text: `ส่งแล้ว ${war.length} คน · รวม ${fmt(total)} คะแนน` },
+      },
+    ],
+  };
+}
+
+export async function myPerformanceReply(store: WarScoreStore, guildId: string, userId: string, today: string) {
+  const perf = performance(await store.counted(guildId, addDays(today, -120), userId), userId);
+  if (perf.every((p) => !p.wars.length)) return { content: "คุณยังไม่มีคะแนนวอร์ ส่งรูปหน้าคะแนนในช่องนี้ได้เลย" };
+  const fields = perf.map((p) => {
+    if (!p.wars.length) return { name: `${WAR_EMOJI[p.type]} ${WAR_NAME[p.type]}`, value: "ยังไม่มีคะแนน" };
+    const arrow = p.change === null ? "" : p.change > 0 ? ` · 📈 +${fmt(p.change)}` : p.change < 0 ? ` · 📉 ${fmt(p.change)}` : " · ➖ เท่าเดิม";
+    const max = Math.max(...p.wars.map((w) => w.score));
+    const list = p.wars.map((w) => `${thaiDate(w.date)} · **${fmt(w.score)}**${w.score === max && p.wars.length > 1 ? " ⭐" : ""}`);
+    return {
+      name: `${WAR_EMOJI[p.type]} ${WAR_NAME[p.type]} (เฉลี่ย ${fmt(p.average)}${arrow})`,
+      value: list.join("\n").slice(0, 1024),
+    };
+  });
+  return { content: "", embeds: [{ title: "👤 performance วอร์ของฉัน (8 วอร์ล่าสุด)", color: 0xc0392b, fields }] };
+}
+
+function messageLink(r: WarScore) {
+  return `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}`;
+}
+
+export async function pendingReply(store: WarScoreStore, guildId: string) {
+  const rows = await store.pending(guildId);
+  if (!rows.length) return { content: "ไม่มีรายการรอตรวจ 🎉" };
+  const lines = rows.map(
+    (r) =>
+      `<@${r.user_id}> [ดูรูป](${messageLink(r)}) · ${r.score !== null ? fmt(r.score) : "?"} · ${r.note}\n` +
+      `  แก้: \`/warscore message:${r.message_id}${r.idx ? ` picture:${r.idx + 1}` : ""} score:...\``,
+  );
+  return { content: "", embeds: [{ title: `❓ รอตรวจ (${rows.length})`, color: 0xe67e22, description: trimLines(lines) }] };
+}
+
+export async function handleScores(i: Interaction, d: Deps): Promise<Handled> {
+  const store = d.scores;
+  if (!store) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
+  const guildId = i.guild_id!;
+  const userId = i.member!.user!.id;
+  const id = i.data?.custom_id ?? "";
+  const today = thaiToday(d.now ? d.now() : new Date());
+  if (i.type === InteractionType.MESSAGE_COMPONENT) {
+    if (id === "ws:rank:castle" || id === "ws:rank:stone") {
+      const type = id.slice(8) as WarType;
+      return deferred(i, d, () => rankingReply(d, store, guildId, type, today));
+    }
+    if (id === "ws:me") return deferred(i, d, () => myPerformanceReply(store, guildId, userId, today));
+    if (id === "ws:pending") {
+      if (!isAdmin(i.member!.permissions)) return { response: msg("ดูรายการรอตรวจได้เฉพาะแอดมิน (Manage Server)") };
+      return deferred(i, d, () => pendingReply(store, guildId));
+    }
+  }
+  return { response: msg("ปุ่มนี้เก่าแล้ว ลองกดใหม่อีกครั้ง") };
+}
+
+/** Pull the message id out of a link or a bare id. */
+export function messageIdFrom(text: string): string | null {
+  const m = text.trim().match(/(\d{17,20})\s*$/);
+  return m ? m[1] : null;
+}
+
+/** /warscore: an admin sets a score by hand, or removes it. */
+export async function fixScoreAction(
+  store: WarScoreStore,
+  input: { message: string; picture?: number; score?: number; war?: WarType; remove?: boolean },
+) {
+  const messageId = messageIdFrom(input.message);
+  if (!messageId) return { content: "ใส่ลิงก์ข้อความหรือ id ข้อความที่มีรูป" };
+  const idx = Math.max(0, (input.picture ?? 1) - 1);
+  const row = await store.get(messageId, idx);
+  if (!row) return { content: "ไม่เจอรูปนี้ในระบบ (บอทอาจยังไม่ได้อ่าน รอสัก 5 นาที)" };
+  if (input.remove) {
+    await store.setStatus(messageId, "cancelled", "แอดมินยกเลิก", idx);
+    return { content: `ยกเลิกคะแนนของ <@${row.user_id}> แล้ว` };
+  }
+  const type = input.war ?? row.war_type ?? resolveWar(null, new Date(row.posted_at))?.type;
+  if (!type) return { content: "ระบุ war ด้วย (โพสต์วันธรรมดา บอทไม่รู้ว่าเป็นวอร์ไหน)" };
+  const score = input.score ?? row.score;
+  if (score === null || score === undefined) return { content: "ระบุ score ด้วย" };
+  const date = warDateFor(type, new Date(row.posted_at));
+  await store.setScore(messageId, idx, { score, war_type: type, war_date: date, status: "counted", note: "แอดมินแก้" });
+  return { content: `บันทึก ${fmt(score)} คะแนน ให้ <@${row.user_id}> · ${WAR_NAME[type]} ${thaiDate(date)} ✅` };
+}

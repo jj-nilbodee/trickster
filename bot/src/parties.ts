@@ -5,6 +5,7 @@ import type { Member, Store } from "./db.js";
 import type { DiscordApi } from "./discord.js";
 import { verifyLink, type LinkClaims } from "./partylink.js";
 import { thaiDate, thaiToday, upcomingWarDays, type LeaveStore } from "./leave.js";
+import { activeMembers } from "./actions.js";
 
 /** Trickster parties hold up to 6 characters. */
 export const PARTY_SIZE = 6;
@@ -154,7 +155,7 @@ export async function loadParties(d: PartyDeps, token: string | null) {
   // The next war day (today if it is Saturday or Sunday): members on leave for it get a mark on the page
   const war = upcomingWarDays(thaiToday(d.now ? d.now() : new Date()), 1)[0];
   const [members, parties, dummies, leaves] = await Promise.all([
-    d.store.search(c.guildId),
+    activeMembers(d, c.guildId),
     d.parties.list(c.guildId),
     d.parties.listDummies(c.guildId),
     d.leaves
@@ -194,7 +195,7 @@ export async function partyAction(d: PartyDeps, body: any) {
       const p = body.party ?? {};
       const pid = typeof p.id === "string" && UUID.test(p.id) ? p.id : undefined;
       const known = new Set([
-        ...(await d.store.search(c.guildId)).map((m) => m.user_id),
+        ...(await activeMembers(d, c.guildId)).map((m) => m.user_id),
         ...(await d.parties.listDummies(c.guildId)).map((x) => DUMMY_PREFIX + x.id),
       ]);
       const members = [...new Set<string>(Array.isArray(p.members) ? p.members.filter((u: unknown) => typeof u === "string") : [])]
@@ -268,7 +269,7 @@ export async function partyAction(d: PartyDeps, body: any) {
       if (!id) throw new ApiError(400, "ไม่พบปาร์ตี้");
       const party = await d.parties.get(c.guildId, id);
       if (!party) throw new ApiError(404, "ปาร์ตี้นี้ถูกลบไปแล้ว");
-      const byId = new Map<string, Slot>((await d.store.search(c.guildId)).map((m) => [m.user_id, m]));
+      const byId = new Map<string, Slot>((await activeMembers(d, c.guildId)).map((m) => [m.user_id, m]));
       for (const x of await d.parties.listDummies(c.guildId)) byId.set(DUMMY_PREFIX + x.id, { ...x, dummy: true });
       // A fixed party channel wins; otherwise post where the link was made
       const channel = (await d.parties.announceChannel?.(c.guildId)) || c.channelId;

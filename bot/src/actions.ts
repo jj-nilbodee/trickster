@@ -20,6 +20,24 @@ export interface Deps {
   now?: () => Date;
 }
 
+/** Only Discord members with this role count as guild members; people who left lose it (or leave the server). */
+export const GUILD_MEMBER_ROLE_ID = process.env.GUILD_MEMBER_ROLE_ID || "1574339940320546857";
+
+/**
+ * Registered characters of people who are still in the guild. If Discord can't be asked
+ * (e.g. the Server Members Intent is off), it shows everyone rather than no one.
+ */
+export async function activeMembers(d: { store: Store; discord: DiscordApi }, guildId: string): Promise<Member[]> {
+  const [members, active] = await Promise.all([
+    d.store.search(guildId),
+    Promise.resolve().then(() => d.discord.memberIdsWithRole(guildId, GUILD_MEMBER_ROLE_ID)).catch((e) => {
+      console.error("listing guild members failed, showing everyone", e);
+      return null;
+    }),
+  ]);
+  return active ? members.filter((m) => active.has(m.user_id)) : members;
+}
+
 export interface Handled {
   /** Sent straight back to Discord (must be within 3 seconds). */
   response: object;
@@ -187,7 +205,7 @@ export async function profileAction(d: Deps, guildId: string, userId: string, ta
 }
 
 export async function rosterAction(d: Deps, guildId: string): Promise<Reply> {
-  const members = await d.store.search(guildId);
+  const members = await activeMembers(d, guildId);
   const fields = Object.entries(CHARACTERS).flatMap(([id, c]) => {
     const ms = members.filter((m) => m.char_id === id);
     if (!ms.length) return [];

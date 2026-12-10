@@ -61,6 +61,9 @@
 1. https://discord.com/developers/applications > **New Application** ตั้งชื่อ
 2. หน้า **General Information** คัดลอก **Application ID** → `DISCORD_APPLICATION_ID` และ **Public Key** → `DISCORD_PUBLIC_KEY`
 3. หน้า **Bot** กด **Reset Token** คัดลอก → `DISCORD_BOT_TOKEN` (ห้ามให้ใคร)
+   และเปิด **Server Members Intent** (หัวข้อ Privileged Gateway Intents) บอทใช้ดูว่าใครยังมียศสมาชิกกิลด์
+   รายชื่อสมาชิกและหน้าจัดปาร์ตี้จะแสดงเฉพาะคนที่มียศ `1574339940320546857`
+   (เปลี่ยนได้ด้วย env `GUILD_MEMBER_ROLE_ID`) ถ้ายังไม่เปิด Intent บอทจะแสดงทุกคนที่เคยลงทะเบียนแทน
 4. หน้า **OAuth2 > URL Generator** ติ๊ก `bot` และ `applications.commands`
    แล้วติ๊กสิทธิ์ **Manage Roles**, **Manage Nicknames**, **View Channels**, **Send Messages**, **Embed Links** เปิดลิงก์ที่ได้ แล้วเลือกเซิร์ฟเวอร์กิลด์
 5. ใน Discord: **Server Settings > Roles** ลาก role ของบอทให้อยู่ **สูงกว่า** role ตัวละครและ role ของสมาชิก

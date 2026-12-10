@@ -74,6 +74,8 @@ export interface Guild {
 /** The few Discord REST calls the bot needs. An interface so tests can fake it. */
 export interface DiscordApi {
   getGuild(guildId: string): Promise<Guild>;
+  /** User ids of everyone in the server who has this role (needs the Server Members Intent). */
+  memberIdsWithRole(guildId: string, roleId: string): Promise<Set<string>>;
   createRole(guildId: string, name: string, colour: number): Promise<Role>;
   setNick(guildId: string, userId: string, nick: string | null): Promise<void>;
   addRole(guildId: string, userId: string, roleId: string): Promise<void>;
@@ -100,6 +102,19 @@ export class DiscordRest implements DiscordApi {
 
   getGuild(guildId: string) {
     return this.call("GET", `/guilds/${guildId}`) as Promise<Guild>;
+  }
+  async memberIdsWithRole(guildId: string, roleId: string) {
+    const ids = new Set<string>();
+    let after = "0";
+    for (;;) {
+      const page = (await this.call("GET", `/guilds/${guildId}/members?limit=1000&after=${after}`)) as {
+        user: { id: string };
+        roles: string[];
+      }[];
+      for (const m of page) if (m.roles.includes(roleId)) ids.add(m.user.id);
+      if (page.length < 1000) return ids;
+      after = page[page.length - 1].user.id;
+    }
   }
   createRole(guildId: string, name: string, colour: number) {
     return this.call("POST", `/guilds/${guildId}/roles`, { name, color: colour, mentionable: true }, "role อาชีพ") as Promise<Role>;

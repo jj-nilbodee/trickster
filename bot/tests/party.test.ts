@@ -41,6 +41,7 @@ function setup() {
   const store = { search: async (g: string) => members.filter((m) => m.guild_id === g) } as unknown as Store;
   const posted: any[] = [];
   const discord = {
+    memberIdsWithRole: async () => new Set(members.map((m) => m.user_id)),
     createMessage: async (channel: string, message: any) => { posted.push({ channel, message }); },
     createMessageWithFile: async (channel: string, message: any, file: any) => { posted.push({ channel, message, file }); },
   } as any;
@@ -80,6 +81,15 @@ group("party api", () => {
     // A broken leave table doesn't break the page
     d.leaves = { list: async () => { throw new Error("down"); } } as any;
     expect((await loadParties(d, t)).members).toHaveLength(7);
+  });
+
+  it("lists only members who still have the guild member role", async () => {
+    const { d, t } = setup();
+    d.discord.memberIdsWithRole = async () => new Set(["a", "b", "c"]);
+    expect((await loadParties(d, t)).members.map((m: any) => m.user_id)).toEqual(["a", "b", "c"]);
+    // Someone who left can't be put back into a party
+    const { party }: any = await partyAction(d, { t, action: "save", party: { name: "P", members: ["a", "g"] } });
+    expect(party.members).toEqual(["a"]);
   });
 
   it("needs a valid link", async () => {

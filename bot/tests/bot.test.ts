@@ -2,6 +2,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { describe as group, expect, it, vi } from "vitest";
 import { applyRoleAndNick, handleInteraction, COMMANDS, type Deps } from "../src/commands.js";
+import { GUILD_MEMBER_ROLE_ID } from "../src/actions.js";
 import { NameTaken, type Filters, type Member, type Store } from "../src/db.js";
 import { DiscordError, EPHEMERAL, verifySignature, type DiscordApi, type Role } from "../src/discord.js";
 import { CHARACTERS, findJob } from "../src/jobs.js";
@@ -46,6 +47,12 @@ class FakeDiscord implements DiscordApi {
   memberRoles: Record<string, string[]> = {};
   replies: any[] = [];
   forbidNick = false;
+  /** Who has the guild member role; null = everyone. */
+  active: Set<string> | null = null;
+  async memberIdsWithRole(_g: string, roleId: string) {
+    if (roleId !== GUILD_MEMBER_ROLE_ID) return new Set<string>();
+    return this.active ?? new Set(Object.keys(this.nicks));
+  }
   async getGuild() {
     return { owner_id: this.ownerId, roles: [...this.roles] };
   }
@@ -193,6 +200,23 @@ group("commands", () => {
     await run(deps, command("roster", {}));
     expect(discord.replies[0].embeds[0].fields[0].value).toContain("Sppo (สาย Magic) · Lv.130");
     expect(discord.replies[0].embeds[0].fields).toHaveLength(2);
+  });
+
+  it("/roster leaves out people without the guild member role", async () => {
+    const { deps, discord } = setup();
+    await run(deps, command("register", { name: "Mingo", character: "dragon", level: 150, build: "" }, "u1"));
+    await run(deps, command("register", { name: "Sppo", character: "bunny", level: 120, build: "" }, "u2"));
+    discord.active = new Set(["u1"]); // u2 left the guild
+    discord.replies = [];
+    await run(deps, command("roster", {}));
+    const embed = discord.replies[0].embeds[0];
+    expect(embed.fields.map((f: any) => f.value).join()).not.toContain("Sppo");
+    expect(embed.footer.text).toBe("ทั้งหมด 1 คน");
+    // If Discord can't list members, show everyone instead of an empty list
+    discord.memberIdsWithRole = async () => { throw new DiscordError(403, "Missing Access"); };
+    discord.replies = [];
+    await run(deps, command("roster", {}));
+    expect(discord.replies[0].embeds[0].footer.text).toBe("ทั้งหมด 2 คน");
   });
 
   it("/unregister: only admins can remove others", async () => {

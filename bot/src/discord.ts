@@ -71,6 +71,15 @@ export interface Guild {
   roles: Role[];
 }
 
+export interface DiscordMessage {
+  id: string;
+  channel_id: string;
+  timestamp: string;
+  author: { id: string; bot?: boolean };
+  attachments: { id: string; url: string; filename: string; content_type?: string }[];
+  reactions?: { emoji: { name: string | null }; count: number }[];
+}
+
 /** The few Discord REST calls the bot needs. An interface so tests can fake it. */
 export interface DiscordApi {
   getGuild(guildId: string): Promise<Guild>;
@@ -86,6 +95,11 @@ export interface DiscordApi {
   createMessageWithFile(channelId: string, message: object, file: { name: string; type: string; data: Uint8Array }): Promise<void>;
   /** Replace the app's global slash command list. */
   registerCommands(appId: string, commands: object[]): Promise<void>;
+  /** Messages in a channel (needs Read Message History, and the Message Content Intent to see pictures). */
+  listMessages(channelId: string, q: { after?: string; limit?: number }): Promise<DiscordMessage[]>;
+  addReaction(channelId: string, messageId: string, emoji: string): Promise<void>;
+  /** User ids who reacted with this emoji (first 100). */
+  reactionUsers(channelId: string, messageId: string, emoji: string): Promise<string[]>;
 }
 
 export class DiscordRest implements DiscordApi {
@@ -147,5 +161,17 @@ export class DiscordRest implements DiscordApi {
   }
   async registerCommands(appId: string, commands: object[]) {
     await this.call("PUT", `/applications/${appId}/commands`, commands);
+  }
+  listMessages(channelId: string, q: { after?: string; limit?: number }) {
+    const qs = new URLSearchParams({ limit: String(q.limit ?? 100) });
+    if (q.after) qs.set("after", q.after);
+    return this.call("GET", `/channels/${channelId}/messages?${qs}`) as Promise<DiscordMessage[]>;
+  }
+  async addReaction(channelId: string, messageId: string, emoji: string) {
+    await this.call("PUT", `/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}/@me`);
+  }
+  async reactionUsers(channelId: string, messageId: string, emoji: string) {
+    const users = (await this.call("GET", `/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}?limit=100`)) as { id: string }[];
+    return users.map((u) => u.id);
   }
 }

@@ -132,3 +132,41 @@ begin
 end $$;
 revoke execute on function public.merge_site_progress(text, jsonb) from public, anon, authenticated;
 grant execute on function public.merge_site_progress(text, jsonb) to service_role;
+
+-- War scores (คะแนนวอร์): members post score screenshots in one channel, the bot reads them with Gemini.
+-- /panel type:คะแนนวอร์ picks the channel. One row per picture.
+create table if not exists public.score_channels (
+  guild_id        text primary key,
+  channel_id      text not null,
+  last_message_id text                           -- newest message already looked at
+);
+create table if not exists public.war_scores (
+  guild_id   text        not null,
+  channel_id text        not null,
+  message_id text        not null,
+  idx        integer     not null default 0,    -- which picture in the message
+  user_id    text        not null,
+  image_url  text        not null,
+  image_hash text        not null default '',   -- sha256 of the picture, to catch the same picture sent twice
+  war_type   text        check (war_type in ('castle', 'stone')),   -- castle = ตีปราสาท (Sat), stone = พิทักษ์หิน (Sun)
+  war_date   date,                               -- Thai date of the war
+  score      bigint,
+  status     text        not null check (status in ('counted', 'review', 'duplicate', 'cancelled', 'rejected')),
+  note       text        not null default '',
+  posted_at  timestamptz not null,
+  created_at timestamptz not null default now(),
+  primary key (message_id, idx)
+);
+create index if not exists war_scores_guild_war on public.war_scores (guild_id, war_date, war_type);
+create index if not exists war_scores_guild_hash on public.war_scores (guild_id, image_hash);
+alter table public.score_channels enable row level security;
+alter table public.war_scores enable row level security;
+
+-- Every 5 minutes, read new pictures (change the URL to your Vercel domain). Uses the news cron secret.
+select cron.schedule('trickster-warscores', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://upper-trickster.vercel.app/api/warscore-cron',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cron-secret', (select value from public.app_secrets where name = 'news_cron')),
+    body := '{}'::jsonb)
+$$);

@@ -193,6 +193,8 @@ group("reading", () => {
     await expect(limited(new Uint8Array([1]), "image/png")).rejects.toBeInstanceOf(RateLimited);
     const busy = geminiReader("key", "m", (async () => new Response("high demand", { status: 503 })) as any);
     await expect(busy(new Uint8Array([1]), "image/png")).rejects.toBeInstanceOf(RateLimited);
+    const slow = geminiReader("key", "m", (async () => { throw new DOMException("timed out", "TimeoutError"); }) as any);
+    await expect(slow(new Uint8Array([1]), "image/png")).rejects.toBeInstanceOf(RateLimited);
   });
 });
 

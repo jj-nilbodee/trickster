@@ -16,7 +16,7 @@ import {
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
 import { handleLeave, leavePanelMessage } from "./leave.js";
-import { fixScoreAction, handleScores, postSummaryAction, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
+import { SUMMARY_CHANNEL_ID, fixScoreAction, handleScores, leaderSummaryReply, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -142,9 +142,8 @@ export const COMMANDS = [
   },
   {
     name: "warsummary",
-    description: "ส่งสรุปคะแนนวอร์ทั้งกิลด์ไปที่ช่องลับของหัวหน้า (สำหรับแอดมิน)",
+    description: "สรุปคะแนนวอร์ทั้งกิลด์ (ใช้ได้เฉพาะในช่องลับของหัวหน้า)",
     ...GUILD_ONLY,
-    default_member_permissions: String(1 << 5), // Manage Server
   },
   {
     name: "unregister",
@@ -237,7 +236,9 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       const scores = d.scores;
       if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
       const today = new Date((d.now ? d.now() : new Date()).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-      return deferred(i, d, () => postSummaryAction(d, scores, guildId, today));
+      // Only in the leaders' private channel; whoever can see that channel may use it
+      if (i.channel_id !== SUMMARY_CHANNEL_ID) return { response: msg(`ใช้ /warsummary ได้เฉพาะในช่อง <#${SUMMARY_CHANNEL_ID}>`) };
+      return deferred(i, d, () => leaderSummaryReply(d, scores, guildId, today), { ephemeral: false });
     }
     case "warscore": {
       const scores = d.scores;

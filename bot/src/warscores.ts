@@ -759,20 +759,8 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
   return { content: "", embeds };
 }
 
-/** The leaders' private channel that /warsummary posts to. */
+/** The leaders' private channel: /warsummary works only there. */
 export const SUMMARY_CHANNEL_ID = process.env.WAR_SUMMARY_CHANNEL_ID || "1581691355388842237";
-
-/** /warsummary: post the leader summary (same as the 📊 button) to the leaders' private channel. */
-export async function postSummaryAction(d: Deps, store: WarScoreStore, guildId: string, today: string) {
-  const reply = await leaderSummaryReply(d, store, guildId, today);
-  if (!reply.embeds?.length) return { content: reply.content };
-  await d.discord.createMessage(SUMMARY_CHANNEL_ID, {
-    content: `📊 สรุปคะแนนวอร์ (ณ ${thaiDate(today)})`,
-    embeds: reply.embeds,
-    allowed_mentions: { parse: [] },
-  });
-  return { content: `ส่งสรุปคะแนนวอร์ไปที่ <#${SUMMARY_CHANNEL_ID}> แล้ว ✅` };
-}
 
 function messageLink(r: WarScore) {
   return `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}`;

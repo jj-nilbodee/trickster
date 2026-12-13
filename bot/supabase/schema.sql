@@ -173,8 +173,8 @@ alter table public.war_scores add column if not exists kills integer;
 alter table public.war_scores add column if not exists deaths integer;
 alter table public.war_scores add column if not exists extra jsonb not null default '{}';
 
--- Every 5 minutes, read new pictures (change the URL to your Vercel domain). Uses the news cron secret.
-select cron.schedule('trickster-warscores', '*/5 * * * *', $$
+-- Every 2 minutes, read new pictures (change the URL to your Vercel domain). Uses the news cron secret.
+select cron.schedule('trickster-warscores', '*/2 * * * *', $$
   select net.http_post(
     url := 'https://upper-trickster.vercel.app/api/warscore-cron',
     headers := jsonb_build_object('Content-Type', 'application/json',

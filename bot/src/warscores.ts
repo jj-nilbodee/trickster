@@ -419,24 +419,6 @@ function kd(r: Pick<WarScore, "kills" | "deaths" | "rank">): string {
   return parts.length ? ` (${parts.join(" · ")})` : "";
 }
 
-function replyFor(rows: WarScore[]): string {
-  return rows
-    .map((r) => {
-      const war = r.war_type && r.war_date ? `${WAR_EMOJI[r.war_type]} ${WAR_NAME[r.war_type]} ${thaiDate(r.war_date)}` : "";
-      switch (r.status) {
-        case "counted":
-          return `${REACT.counted} บันทึก **${fmt(r.score!)}** คะแนน${kd(r)} · ${war}`;
-        case "review":
-          return `${REACT.review} รอแอดมินตรวจ${r.score !== null ? ` (อ่านได้ ${fmt(r.score)})` : ""}: ${r.note}`;
-        case "duplicate":
-          return `${REACT.duplicate} รูปนี้เคยส่งแล้ว ไม่นับซ้ำ`;
-        default:
-          return `${REACT.rejected} ไม่นับ: ${r.note}`;
-      }
-    })
-    .join("\n");
-}
-
 async function safe(p: Promise<unknown>, what: string) {
   try {
     await p;
@@ -482,18 +464,11 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
       await d.store.insert(rows);
       budget.images -= pics.length;
       result.read += pics.length;
-      // Counted and repeated pictures can go: the summary line stays as the record
+      // The bot posts nothing in the channel: scores show only in the buttons and /warsummary.
+      // Counted and repeated pictures are deleted; the rest get a reaction.
       if (ch.delete_read && rows.every((r) => r.status === "counted" || r.status === "duplicate")) {
         try {
           await d.discord.deleteMessage(ch.channel_id, m.id);
-          await safe(
-            d.discord.createMessage(ch.channel_id, {
-              content: `<@${m.author.id}> ${replyFor(rows)}`,
-              allowed_mentions: { parse: [] },
-              flags: 1 << 12, // silent
-            }),
-            "posting summary failed",
-          );
           last = m.id;
           continue;
         } catch (e) {
@@ -502,15 +477,6 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
       }
       const emojis = [...new Set(rows.map((r) => REACT[r.status as keyof typeof REACT]))];
       for (const e of emojis) await safe(d.discord.addReaction(ch.channel_id, m.id, e), "reacting failed");
-      await safe(
-        d.discord.createMessage(ch.channel_id, {
-          content: replyFor(rows),
-          message_reference: { message_id: m.id, fail_if_not_exists: false },
-          allowed_mentions: { parse: [] },
-          flags: 1 << 12, // silent
-        }),
-        "replying failed",
-      );
     }
     last = m.id;
   }
@@ -612,7 +578,7 @@ export function scorePanelMessage() {
         color: 0xc0392b,
         description: [
           "แปะรูปหน้าคะแนนวอร์ในช่องนี้ได้เลย ไม่ต้องพิมพ์อะไร",
-          "บอทจะอ่านรูปทุก 5 นาที รูปที่บันทึกแล้วบอทอาจลบออก แล้วเหลือบรรทัดสรุปคะแนนไว้แทน",
+          "บอทจะอ่านรูปทุก 5 นาที รูปที่บันทึกแล้วจะถูกลบ ดูคะแนนตัวเองได้ที่ปุ่ม 👤 (เห็นคนเดียว)",
           `${REACT.counted} บันทึกแล้ว · ${REACT.review} รอแอดมินตรวจ · ${REACT.duplicate} รูปซ้ำ · ${REACT.rejected} ไม่นับ`,
           "",
           `🏰 วันเสาร์ = ${WAR_NAME.castle} · 🪨 วันอาทิตย์ = ${WAR_NAME.stone}`,

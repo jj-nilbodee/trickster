@@ -138,8 +138,10 @@ grant execute on function public.merge_site_progress(text, jsonb) to service_rol
 create table if not exists public.score_channels (
   guild_id        text primary key,
   channel_id      text not null,
-  last_message_id text                           -- newest message already looked at
+  last_message_id text,                          -- newest message already looked at
+  delete_read     boolean not null default true  -- delete pictures once counted, keep the bot's summary line
 );
+alter table public.score_channels add column if not exists delete_read boolean not null default true;
 create table if not exists public.war_scores (
   guild_id   text        not null,
   channel_id text        not null,

@@ -114,6 +114,8 @@ export const COMMANDS = [
           { name: "คะแนนวอร์ (บอทอ่านรูปในช่องนี้)", value: "scores" },
         ],
       },
+      { type: INTEGER, name: "days", description: "คะแนนวอร์: อ่านรูปที่โพสต์ไปแล้วย้อนหลังกี่วัน (ว่างไว้ = 7)", required: false, min_value: 0, max_value: 30 },
+      { type: BOOLEAN, name: "delete", description: "คะแนนวอร์: ลบรูปที่อ่านแล้ว เหลือบรรทัดสรุปไว้แทน (ว่างไว้ = ลบ)", required: false },
     ],
   },
   {
@@ -207,9 +209,17 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
         if (type === "scores") {
           if (!d.scores) return { content: "ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน (ต้องรัน SQL ส่วน war_scores ก่อน)" };
           await d.discord.createMessage(channelId, scorePanelMessage());
-          // Start reading from pictures posted after the panel
-          await d.scores.setChannel(guildId, channelId, snowflakeAt(d.now ? d.now() : new Date()));
-          return { content: "ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปที่ส่งในช่องนี้ทุก 5 นาที (ย้ายช่อง: ใช้ /panel type:คะแนนวอร์ ในช่องใหม่)" };
+          // Read pictures already posted in the last `days` days too
+          const days = opt<number>("days") ?? 7;
+          const del = opt<boolean>("delete") ?? true;
+          const now = d.now ? d.now() : new Date();
+          await d.scores.setChannel(guildId, channelId, snowflakeAt(new Date(now.getTime() - days * 86400_000)), del);
+          return {
+            content:
+              `ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปในช่องนี้ทุก 5 นาที${days ? ` รวมรูปที่โพสต์ไปแล้วย้อนหลัง ${days} วัน (ครั้งละ 8 รูป)` : ""}` +
+              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ เหลือบรรทัดสรุปไว้แทน บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้" : "") +
+              "\n(ย้ายช่องหรือเปลี่ยนการตั้งค่า: ใช้ /panel type:คะแนนวอร์ อีกครั้ง)",
+          };
         }
         const leave = type === "leave";
         await d.discord.createMessage(channelId, leave ? leavePanelMessage() : panelMessage());

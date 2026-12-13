@@ -46,11 +46,13 @@ export interface ScoreChannel {
   guild_id: string;
   channel_id: string;
   last_message_id: string | null;
+  /** Delete pictures once they're counted (or are repeats), leaving the bot's summary line in the channel. */
+  delete_read: boolean;
 }
 
 export interface WarScoreStore {
   channels(): Promise<ScoreChannel[]>;
-  setChannel(guildId: string, channelId: string, lastMessageId: string | null): Promise<void>;
+  setChannel(guildId: string, channelId: string, lastMessageId: string | null, deleteRead: boolean): Promise<void>;
   setLastMessage(guildId: string, messageId: string): Promise<void>;
   /** Message ids (of these) that already have rows. */
   processed(messageIds: string[]): Promise<Set<string>>;
@@ -77,14 +79,14 @@ export class SupabaseWarScoreStore implements WarScoreStore {
     this.sb = createClient(url, serviceKey, { auth: { persistSession: false } });
   }
   async channels() {
-    const { data, error } = await this.sb.from("score_channels").select("guild_id,channel_id,last_message_id");
+    const { data, error } = await this.sb.from("score_channels").select("guild_id,channel_id,last_message_id,delete_read");
     if (error) throw error;
     return (data ?? []) as ScoreChannel[];
   }
-  async setChannel(guildId: string, channelId: string, lastMessageId: string | null) {
+  async setChannel(guildId: string, channelId: string, lastMessageId: string | null, deleteRead: boolean) {
     const { error } = await this.sb
       .from("score_channels")
-      .upsert({ guild_id: guildId, channel_id: channelId, last_message_id: lastMessageId }, { onConflict: "guild_id" });
+      .upsert({ guild_id: guildId, channel_id: channelId, last_message_id: lastMessageId, delete_read: deleteRead }, { onConflict: "guild_id" });
     if (error) throw error;
   }
   async setLastMessage(guildId: string, messageId: string) {
@@ -480,6 +482,24 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
       await d.store.insert(rows);
       budget.images -= pics.length;
       result.read += pics.length;
+      // Counted and repeated pictures can go: the summary line stays as the record
+      if (ch.delete_read && rows.every((r) => r.status === "counted" || r.status === "duplicate")) {
+        try {
+          await d.discord.deleteMessage(ch.channel_id, m.id);
+          await safe(
+            d.discord.createMessage(ch.channel_id, {
+              content: `<@${m.author.id}> ${replyFor(rows)}`,
+              allowed_mentions: { parse: [] },
+              flags: 1 << 12, // silent
+            }),
+            "posting summary failed",
+          );
+          last = m.id;
+          continue;
+        } catch (e) {
+          console.error("deleting picture failed (needs Manage Messages)", m.id, e);
+        }
+      }
       const emojis = [...new Set(rows.map((r) => REACT[r.status as keyof typeof REACT]))];
       for (const e of emojis) await safe(d.discord.addReaction(ch.channel_id, m.id, e), "reacting failed");
       await safe(
@@ -498,7 +518,8 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
 
   // 2. Deleted messages and ❌ from the poster cancel the score
   const since = snowflakeAt(new Date(now.getTime() - WATCH_DAYS * 86400_000));
-  const watched = await d.store.liveSince(ch.guild_id, ch.channel_id, since);
+  // With delete_read the bot deleted counted pictures itself, so only pictures waiting for review are watched
+  const watched = (await d.store.liveSince(ch.guild_id, ch.channel_id, since)).filter((w) => !ch.delete_read || w.status === "review");
   if (watched.length) {
     const recent = await d.discord.listMessages(ch.channel_id, { limit: 100 });
     const byId = new Map(recent.map((m) => [m.id, m]));
@@ -591,11 +612,11 @@ export function scorePanelMessage() {
         color: 0xc0392b,
         description: [
           "แปะรูปหน้าคะแนนวอร์ในช่องนี้ได้เลย ไม่ต้องพิมพ์อะไร",
-          "บอทจะอ่านรูปทุก 5 นาที แล้วกดอีโมจิใต้ข้อความ",
+          "บอทจะอ่านรูปทุก 5 นาที รูปที่บันทึกแล้วบอทอาจลบออก แล้วเหลือบรรทัดสรุปคะแนนไว้แทน",
           `${REACT.counted} บันทึกแล้ว · ${REACT.review} รอแอดมินตรวจ · ${REACT.duplicate} รูปซ้ำ · ${REACT.rejected} ไม่นับ`,
           "",
           `🏰 วันเสาร์ = ${WAR_NAME.castle} · 🪨 วันอาทิตย์ = ${WAR_NAME.stone}`,
-          `ส่งหลายรูปในวอร์เดียวกัน ใช้รูปล่าสุด · บอทอ่านผิด กด ${CANCEL} ใต้รูปตัวเอง แล้วส่งใหม่`,
+          `ส่งหลายรูปในวอร์เดียวกัน ใช้รูปล่าสุด · บอทอ่านผิด ส่งรูปใหม่ได้เลย หรือกด ${CANCEL} ใต้รูปที่ยังรอตรวจ`,
         ].join("\n"),
       },
     ],
@@ -610,7 +631,10 @@ export function scorePanelMessage() {
       },
       {
         type: ACTION_ROW,
-        components: [{ type: BUTTON, style: SECONDARY, label: "รายการรอตรวจ (แอดมิน)", emoji: { name: "❓" }, custom_id: "ws:pending" }],
+        components: [
+          { type: BUTTON, style: SECONDARY, label: "สรุปคะแนนทั้งกิลด์ (หัวหน้า)", emoji: { name: "📊" }, custom_id: "ws:summary" },
+          { type: BUTTON, style: SECONDARY, label: "รายการรอตรวจ (แอดมิน)", emoji: { name: "❓" }, custom_id: "ws:pending" },
+        ],
       },
     ],
     allowed_mentions: { parse: [] },
@@ -682,6 +706,59 @@ export async function myPerformanceReply(store: WarScoreStore, guildId: string, 
   return { content: "", embeds: [{ title: "👤 performance วอร์ของฉัน (8 วอร์ล่าสุด)", color: 0xc0392b, fields }] };
 }
 
+/** How many past wars of each type the leader summary shows. */
+export const SUMMARY_WARS = 4;
+
+/** The last `n` war days of this type on or before today, newest first. */
+export function pastWarDates(type: WarType, today: string, n = SUMMARY_WARS): string[] {
+  const back = (weekday(today) - WAR_WEEKDAY[type] + 7) % 7;
+  return Array.from({ length: n }, (_, i) => addDays(today, -back - 7 * i));
+}
+
+const short = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : fmt(n));
+
+/**
+ * For the guild leader: every member, one line per war type, with their score in each of the last 4 wars
+ * ("–" didn't send, "ลา" on leave), average and kills/deaths, best average first.
+ */
+export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId: string, today: string) {
+  const types: WarType[] = ["castle", "stone"];
+  const dates = Object.fromEntries(types.map((t) => [t, pastWarDates(t, today)])) as Record<WarType, string[]>;
+  const from = [...dates.castle, ...dates.stone].sort()[0];
+  const [rows, members, leaves] = await Promise.all([
+    store.counted(guildId, from).then(effectiveScores),
+    activeMembers(d, guildId),
+    d.leaves ? d.leaves.list(guildId, from).catch(() => []) : Promise.resolve([]),
+  ]);
+  if (!members.length) return { content: "ยังไม่มีสมาชิกที่ลงทะเบียน" };
+  const leave = new Set(leaves.map((l) => `${l.user_id}|${l.war_date}`));
+  const score = new Map(rows.map((r) => [`${r.user_id}|${r.war_type}|${r.war_date}`, r]));
+  const embeds = types.map((type) => {
+    const lines = members
+      .map((m) => {
+        const got = dates[type].map((date) => score.get(`${m.user_id}|${type}|${date}`));
+        const cells = got.map((r, i) => (r ? short(r.score!) : leave.has(`${m.user_id}|${dates[type][i]}`) ? "ลา" : "–"));
+        const sent = got.filter((r): r is WarScore => !!r);
+        const avg = sent.length ? Math.round(sent.reduce((s, r) => s + r.score!, 0) / sent.length) : -1;
+        const withKd = sent.filter((r) => r.kills !== null && r.deaths !== null);
+        const kd = withKd.length
+          ? ` · ฆ่า/ตาย ${Math.round(withKd.reduce((s, r) => s + r.kills!, 0) / withKd.length)}/${Math.round(withKd.reduce((s, r) => s + r.deaths!, 0) / withKd.length)}`
+          : "";
+        const line = `**${m.name}** · ${cells.join(" | ")}${sent.length ? ` · เฉลี่ย **${fmt(avg)}**${kd}` : ""}`;
+        return { avg, sent: sent.length, line };
+      })
+      .sort((a, b) => b.avg - a.avg);
+    const sentLast = rows.filter((r) => r.war_type === type && r.war_date === dates[type][0] && members.some((m) => m.user_id === r.user_id)).length;
+    return {
+      title: `📊 ${WAR_EMOJI[type]} ${WAR_NAME[type]}`,
+      color: type === "castle" ? 0xc0392b : 0x2980b9,
+      description: `${dates[type].map((x) => thaiDate(x).replace(/^\S+ /, "")).join(" | ")} (ใหม่ → เก่า)\n\n` + trimLines(lines.map((l) => l.line), 3900),
+      footer: { text: `วอร์ล่าสุดส่งแล้ว ${sentLast}/${members.length} คน · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · เฉลี่ยจากวอร์ที่ส่ง` },
+    };
+  });
+  return { content: "", embeds };
+}
+
 function messageLink(r: WarScore) {
   return `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}`;
 }
@@ -710,6 +787,10 @@ export async function handleScores(i: Interaction, d: Deps): Promise<Handled> {
       return deferred(i, d, () => rankingReply(d, store, guildId, type, today));
     }
     if (id === "ws:me") return deferred(i, d, () => myPerformanceReply(store, guildId, userId, today));
+    if (id === "ws:summary") {
+      if (!isAdmin(i.member!.permissions)) return { response: msg("สรุปคะแนนทั้งกิลด์ดูได้เฉพาะหัวหน้าและแอดมิน (Manage Server)") };
+      return deferred(i, d, () => leaderSummaryReply(d, store, guildId, today));
+    }
     if (id === "ws:pending") {
       if (!isAdmin(i.member!.permissions)) return { response: msg("ดูรายการรอตรวจได้เฉพาะแอดมิน (Manage Server)") };
       return deferred(i, d, () => pendingReply(store, guildId));

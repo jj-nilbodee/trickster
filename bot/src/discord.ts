@@ -98,6 +98,8 @@ export interface DiscordApi {
   /** Messages in a channel (needs Read Message History, and the Message Content Intent to see pictures). */
   listMessages(channelId: string, q: { after?: string; limit?: number }): Promise<DiscordMessage[]>;
   addReaction(channelId: string, messageId: string, emoji: string): Promise<void>;
+  /** Needs Manage Messages for other people's messages. */
+  deleteMessage(channelId: string, messageId: string): Promise<void>;
   /** User ids who reacted with this emoji (first 100). */
   reactionUsers(channelId: string, messageId: string, emoji: string): Promise<string[]>;
 }
@@ -166,6 +168,9 @@ export class DiscordRest implements DiscordApi {
     const qs = new URLSearchParams({ limit: String(q.limit ?? 100) });
     if (q.after) qs.set("after", q.after);
     return this.call("GET", `/channels/${channelId}/messages?${qs}`) as Promise<DiscordMessage[]>;
+  }
+  async deleteMessage(channelId: string, messageId: string) {
+    await this.call("DELETE", `/channels/${channelId}/messages/${messageId}`, undefined, "อ่านคะแนนวอร์แล้ว");
   }
   async addReaction(channelId: string, messageId: string, emoji: string) {
     await this.call("PUT", `/channels/${channelId}/messages/${messageId}/reactions/${encodeURIComponent(emoji)}/@me`);

@@ -27,8 +27,8 @@ class MemoryScores implements WarScoreStore {
   async channels() {
     return this.chans;
   }
-  async setChannel(g: string, c: string, last: string | null) {
-    this.chans = [...this.chans.filter((x) => x.guild_id !== g), { guild_id: g, channel_id: c, last_message_id: last }];
+  async setChannel(g: string, c: string, last: string | null, del = false) {
+    this.chans = [...this.chans.filter((x) => x.guild_id !== g), { guild_id: g, channel_id: c, last_message_id: last, delete_read: del }];
   }
   async setLastMessage(g: string, id: string) {
     for (const c of this.chans) if (c.guild_id === g) c.last_message_id = id;
@@ -78,7 +78,9 @@ function fakeDiscord(messages: DiscordMessage[]) {
   const reactions: { id: string; emoji: string }[] = [];
   const posted: any[] = [];
   const reactors: Record<string, string[]> = {};
+  const deleted: string[] = [];
   return {
+    deleted,
     reactions,
     posted,
     reactors,
@@ -87,6 +89,11 @@ function fakeDiscord(messages: DiscordMessage[]) {
       async listMessages(_c: string, q: { after?: string }) {
         const after = q.after ? BigInt(q.after) : -1n;
         return messages.filter((m) => BigInt(m.id) > after).reverse();
+      },
+      async deleteMessage(_c: string, id: string) {
+        const n = messages.findIndex((m) => m.id === id);
+        if (n >= 0) messages.splice(n, 1);
+        deleted.push(id);
       },
       async addReaction(_c: string, id: string, emoji: string) {
         reactions.push({ id, emoji });
@@ -188,9 +195,9 @@ group("reading", () => {
 });
 
 group("sweep", () => {
-  async function setup(messages: DiscordMessage[], readings: Record<string, Reading | Error>) {
+  async function setup(messages: DiscordMessage[], readings: Record<string, Reading | Error>, del = false) {
     const scores = new MemoryScores();
-    await scores.setChannel("g1", "ch", msgAt(new Date(SAT_NIGHT.getTime() - 3600_000)));
+    await scores.setChannel("g1", "ch", msgAt(new Date(SAT_NIGHT.getTime() - 3600_000)), del);
     const d = fakeDiscord(messages);
     return { scores, d, deps: sweepDeps(scores, d.api, readings) };
   }
@@ -238,6 +245,32 @@ group("sweep", () => {
     readings[b.id] = rd({ war_type: "castle", score: 2, confident: true });
     await runScoreSweep(deps);
     expect(scores.rows.map((r) => r.status)).toEqual(["counted", "counted"]);
+  });
+
+  it("deletes counted pictures and leaves a summary line, but keeps ones waiting for review", async () => {
+    const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
+    const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
+    const { scores, d, deps } = await setup(
+      [a, b],
+      { [a.id]: rd({ war_type: "castle", score: 4643, kills: 45, deaths: 23, confident: true }), [b.id]: rd({ war_type: "castle", score: 9, confident: false }) },
+      true,
+    );
+    await runScoreSweep(deps);
+    expect(d.deleted).toEqual([a.id]);
+    expect(d.posted[0].content).toBe("<@u1> ✅ บันทึก **4,643** คะแนน (ฆ่า 45 · ตาย 23) · 🏰 วอร์ตีปราสาท เสาร์ 12 ธ.ค.");
+    expect(d.posted[0].message_reference).toBeUndefined();
+    expect(d.reactions).toEqual([{ id: b.id, emoji: "❓" }]);
+    await runScoreSweep(deps); // the deleted picture still counts
+    expect(scores.rows.map((r) => r.status)).toEqual(["counted", "review"]);
+  });
+
+  it("reads pictures posted before the panel when told to look back", async () => {
+    const old = picture(msgAt(new Date(SAT_NIGHT.getTime() - 3 * 86400_000)), "u1", new Date(SAT_NIGHT.getTime() - 3 * 86400_000));
+    const scores = new MemoryScores();
+    await scores.setChannel("g1", "ch", snowflakeAt(new Date(SAT_NIGHT.getTime() - 7 * 86400_000)), false);
+    const d = fakeDiscord([old]);
+    await runScoreSweep(sweepDeps(scores, d.api, { [old.id]: rd({ war_type: "stone", score: 3, confident: true }) }));
+    expect(scores.rows[0]).toMatchObject({ war_type: "stone", war_date: "2026-12-06", status: "counted" });
   });
 
   it("cancels a score when its poster reacts ❌ or deletes the message", async () => {
@@ -297,6 +330,38 @@ group("rankings and performance", () => {
     expect(e.title).toContain("วอร์ตีปราสาท");
     expect(e.description).toContain("Sppo");
     expect(e.fields[0].value).toBe("Mingo");
+  });
+
+  it("gives the leader every member's last wars, leaves and averages", async () => {
+    const scores = new MemoryScores();
+    scores.rows = [
+      row({ message_id: "1", user_id: "u1", war_date: "2026-12-12", score: 4643, kills: 45, deaths: 23 }),
+      row({ message_id: "2", user_id: "u1", war_date: "2026-12-05", score: 3357, kills: 35, deaths: 21 }),
+      row({ message_id: "3", user_id: "u2", war_type: "stone", war_date: "2026-12-13", score: 12000 }),
+    ];
+    const replies: any[] = [];
+    const leaves = { list: async () => [{ guild_id: "g1", user_id: "u2", war_date: "2026-12-12", reason: "" }] } as any;
+    const deps: Deps = {
+      store: memberStore,
+      discord: { editReply: async (_a: string, _t: string, m: object) => void replies.push(m), memberIdsWithRole: async () => new Set(["u1", "u2"]) } as any,
+      scores,
+      leaves,
+      now: () => new Date("2026-12-13T15:00:00Z"),
+    };
+    const press = (user: string, permissions?: string) =>
+      handleInteraction(
+        { type: 3, token: "t", application_id: "a", guild_id: "g1", channel_id: "ch", member: { user: { id: user }, roles: [], permissions }, data: { custom_id: "ws:summary" } },
+        deps,
+      );
+    expect(JSON.stringify((await press("u2")).response)).toContain("เฉพาะหัวหน้า");
+    const h = await press("u1", String(1 << 5));
+    await h.after?.();
+    const [castle, stone] = replies[0].embeds;
+    expect(castle.description).toContain("**Mingo** · 4,643 | 3,357 | – | – · เฉลี่ย **4,000** · ฆ่า/ตาย 40/22");
+    expect(castle.description).toContain("**Sppo** · ลา | – | – | –");
+    expect(castle.description.indexOf("Mingo")).toBeLessThan(castle.description.indexOf("Sppo"));
+    expect(stone.description).toContain("**Sppo** · 12.0k");
+    expect(castle.footer.text).toContain("1/2");
   });
 
   it("lets an admin fix a score by hand", async () => {

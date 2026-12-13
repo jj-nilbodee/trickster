@@ -84,6 +84,7 @@ class FakeDiscord implements DiscordApi {
     return [];
   }
   async addReaction() {}
+  async deleteMessage() {}
   async reactionUsers() {
     return [];
   }

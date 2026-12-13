@@ -67,6 +67,10 @@ class MemoryScores implements WarScoreStore {
 }
 
 // 2026-12-12 is a Saturday, 2026-12-13 a Sunday
+const rd = (r: Partial<Reading>): Reading => ({
+  war_type: null, war_date: "", score: null, rank: null, kills: null, deaths: null, extra: {}, character_name: "", confident: false, ...r,
+});
+
 const SAT_NIGHT = new Date("2026-12-12T14:00:00Z"); // 21:00 Thai
 const msgAt = (t: Date, n = 0) => (BigInt(snowflakeAt(t)) + BigInt(n)).toString();
 
@@ -127,7 +131,7 @@ function sweepDeps(scores: MemoryScores, discord: any, readings: Record<string, 
     read: async (data: Uint8Array) => {
       const r = readings[new TextDecoder().decode(data)];
       if (r instanceof Error) throw r;
-      return r ?? { war_type: null, score: null, character_name: "", confident: false };
+      return r ?? rd({});
     },
   };
 }
@@ -139,6 +143,19 @@ group("war dates", () => {
     expect(warDateFor("castle", new Date("2026-12-12T17:30:00Z"))).toBe("2026-12-12");
     expect(warDateFor("stone", new Date("2026-12-14T03:00:00Z"))).toBe("2026-12-13"); // Monday
     expect(warDateFor("stone", SAT_NIGHT)).toBe("2026-12-06");
+  });
+  it("uses the date on the board's tab when it shows one", () => {
+    // Posted Monday 22:00 Thai, board shows Sunday's stone war
+    expect(resolveWar(null, new Date("2026-12-14T15:00:00Z"), "13/12")).toEqual({ type: "stone", date: "2026-12-13" });
+    // Older war picked on the board
+    expect(resolveWar("stone", new Date("2026-12-13T15:00:00Z"), "06/12 23:00")).toEqual({ type: "stone", date: "2026-12-06" });
+    // Across the new year
+    expect(resolveWar("castle", new Date("2027-01-03T10:00:00Z"), "26/12")).toEqual({ type: "castle", date: "2026-12-26" });
+    // A tab that isn't a war day is ignored
+    expect(resolveWar("stone", new Date("2026-12-13T15:00:00Z"), "10/12")).toEqual({ type: "stone", date: "2026-12-13" });
+  });
+  it("counts a post just after midnight for the day before", () => {
+    expect(resolveWar(null, new Date("2026-12-13T17:30:00Z"))).toEqual({ type: "stone", date: "2026-12-13" }); // Mon 00:30
   });
   it("falls back on the posting day when the picture doesn't say", () => {
     expect(resolveWar(null, SAT_NIGHT)).toEqual({ type: "castle", date: "2026-12-12" });
@@ -152,9 +169,9 @@ group("war dates", () => {
 
 group("reading", () => {
   it("parses Gemini's answer", () => {
-    expect(parseReading('{"war_type":"castle","score":12345,"character_name":" Mingo ","confident":true}')).toEqual({
-      war_type: "castle", score: 12345, character_name: "Mingo", confident: true,
-    });
+    expect(
+      parseReading('{"war_type":"stone","war_date":"13/12","rank":11,"score":4643,"kills":45,"deaths":23,"stone_damage":43,"stones_broken":null,"character_name":" ควาย ","confident":true}'),
+    ).toEqual(rd({ war_type: "stone", war_date: "13/12", rank: 11, score: 4643, kills: 45, deaths: 23, extra: { stone_damage: 43 }, character_name: "ควาย", confident: true }));
     expect(parseReading('{"war_type":"not_score","score":5,"character_name":"","confident":true}')).toMatchObject({ score: null, confident: false });
   });
   it("calls Gemini with the picture and reports the free tier limit", async () => {
@@ -180,7 +197,7 @@ group("sweep", () => {
 
   it("reads new pictures, reacts, and remembers where it stopped", async () => {
     const m1 = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
-    const { scores, d, deps } = await setup([m1], { [m1.id]: { war_type: "castle", score: 12345, character_name: "Mingo", confident: true } });
+    const { scores, d, deps } = await setup([m1], { [m1.id]: rd({ war_type: "castle", score: 12345, character_name: "Mingo", confident: true }) });
     await runScoreSweep(deps);
     expect(scores.rows).toHaveLength(1);
     expect(scores.rows[0]).toMatchObject({ status: "counted", score: 12345, war_type: "castle", war_date: "2026-12-12" });
@@ -197,8 +214,8 @@ group("sweep", () => {
     const c = picture(msgAt(SAT_NIGHT, 3), "stranger", SAT_NIGHT);
     const dup = { ...picture(msgAt(SAT_NIGHT, 4), "u2", SAT_NIGHT), attachments: [{ ...a.attachments[0], id: "x" }] };
     const { scores, d, deps } = await setup([a, b, c, dup], {
-      [a.id]: { war_type: "castle", score: 900, character_name: "", confident: false },
-      [b.id]: { war_type: "castle", score: 800, character_name: "Mingo", confident: true },
+      [a.id]: rd({ war_type: "castle", score: 900, character_name: "", confident: false }),
+      [b.id]: rd({ war_type: "castle", score: 800, character_name: "Mingo", confident: true }),
     });
     await runScoreSweep(deps);
     const status = Object.fromEntries(scores.rows.map((r) => [r.message_id, r.status]));
@@ -211,14 +228,14 @@ group("sweep", () => {
     const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
     const readings: Record<string, Reading | Error> = {
-      [a.id]: { war_type: "castle", score: 1, character_name: "", confident: true },
+      [a.id]: rd({ war_type: "castle", score: 1, character_name: "", confident: true }),
       [b.id]: new RateLimited("429"),
     };
     const { scores, deps } = await setup([a, b], readings);
     await runScoreSweep(deps);
     expect(scores.rows.map((r) => r.message_id)).toEqual([a.id]);
     expect(scores.chans[0].last_message_id).toBe(a.id);
-    readings[b.id] = { war_type: "castle", score: 2, character_name: "", confident: true };
+    readings[b.id] = rd({ war_type: "castle", score: 2, confident: true });
     await runScoreSweep(deps);
     expect(scores.rows.map((r) => r.status)).toEqual(["counted", "counted"]);
   });
@@ -226,7 +243,7 @@ group("sweep", () => {
   it("cancels a score when its poster reacts ❌ or deletes the message", async () => {
     const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
-    const ok = { war_type: "castle" as const, score: 5, character_name: "", confident: true };
+    const ok = rd({ war_type: "castle", score: 5, confident: true });
     const { scores, d, deps } = await setup([a, b], { [a.id]: ok, [b.id]: ok });
     await runScoreSweep(deps);
     a.reactions = [{ emoji: { name: "❌" }, count: 1 }];
@@ -242,7 +259,7 @@ group("sweep", () => {
 
 const row = (p: Partial<WarScore>): WarScore => ({
   guild_id: "g1", channel_id: "ch", message_id: "m", idx: 0, user_id: "u1", image_url: "", image_hash: "",
-  war_type: "castle", war_date: "2026-12-12", score: 1, status: "counted", note: "", posted_at: "2026-12-12T14:00:00.000Z", ...p,
+  war_type: "castle", war_date: "2026-12-12", score: 1, rank: null, kills: null, deaths: null, extra: {}, status: "counted", note: "", posted_at: "2026-12-12T14:00:00.000Z", ...p,
 });
 
 group("rankings and performance", () => {

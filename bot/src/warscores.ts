@@ -31,6 +31,12 @@ export interface WarScore {
   war_type: WarType | null;
   war_date: string | null; // YYYY-MM-DD, Thai date
   score: number | null;
+  /** From the member's row on the results board: place among everyone, kills, deaths */
+  rank: number | null;
+  kills: number | null;
+  deaths: number | null;
+  /** War-specific columns, e.g. { stone_damage, stones_broken } */
+  extra: Record<string, number>;
   status: ScoreStatus;
   note: string;
   posted_at: string; // ISO time of the Discord message
@@ -63,7 +69,7 @@ export interface WarScoreStore {
   get(messageId: string, idx: number): Promise<WarScore | null>;
 }
 
-const COLS = "guild_id,channel_id,message_id,idx,user_id,image_url,image_hash,war_type,war_date,score,status,note,posted_at";
+const COLS = "guild_id,channel_id,message_id,idx,user_id,image_url,image_hash,war_type,war_date,score,rank,kills,deaths,extra,status,note,posted_at";
 
 export class SupabaseWarScoreStore implements WarScoreStore {
   private sb: SupabaseClient;
@@ -184,10 +190,35 @@ export function warDateFor(type: WarType, postedAt: Date): string {
   return addDays(day, -back);
 }
 
-/** Which war a picture belongs to: what Gemini saw, or else the day it was posted (Sat/Sun only). */
-export function resolveWar(seen: WarType | null, postedAt: Date): { type: WarType; date: string } | null {
+/** Pictures posted before this hour (Thai time) belong to the day before: the war ends late at night. */
+const LATE_NIGHT_HOURS = 6;
+
+/** "13/12" on the board's tab → YYYY-MM-DD, the last such date on or before `day`. */
+export function shownDate(text: string, day: string): string | null {
+  const m = text.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+  if (!m) return null;
+  const [dd, mm] = [Number(m[1]), Number(m[2])];
+  if (dd < 1 || dd > 31 || mm < 1 || mm > 12) return null;
+  let year = Number(day.slice(0, 4));
+  const iso = (y: number) => `${y}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+  if (iso(year) > day) year--;
+  const d = iso(year);
+  return thaiToday(new Date(d + "T12:00:00+07:00")) === d ? d : null; // rejects 31/02 and the like
+}
+
+/**
+ * Which war a picture belongs to. In order: the date on the board's tab (if it's a recent Sat/Sun),
+ * the war type Gemini saw, or else the day it was posted (a post just after midnight counts for the day before).
+ */
+export function resolveWar(seen: WarType | null, postedAt: Date, shown = ""): { type: WarType; date: string } | null {
+  const day = thaiToday(new Date(postedAt.getTime() - LATE_NIGHT_HOURS * 3600_000));
+  const onBoard = shown ? shownDate(shown, thaiToday(postedAt)) : null;
+  if (onBoard && onBoard >= addDays(day, -14)) {
+    const wd = weekday(onBoard);
+    const type = wd === WAR_WEEKDAY.castle ? "castle" : wd === WAR_WEEKDAY.stone ? "stone" : null;
+    if (type && (!seen || seen === type)) return { type, date: onBoard };
+  }
   if (seen) return { type: seen, date: warDateFor(seen, postedAt) };
-  const day = thaiToday(postedAt);
   const wd = weekday(day);
   if (wd === WAR_WEEKDAY.castle) return { type: "castle", date: day };
   if (wd === WAR_WEEKDAY.stone) return { type: "stone", date: day };
@@ -198,7 +229,13 @@ export function resolveWar(seen: WarType | null, postedAt: Date): { type: WarTyp
 
 export interface Reading {
   war_type: WarType | null;
+  /** The selected tab's date as shown, e.g. "13/12", or "" */
+  war_date: string;
   score: number | null;
+  rank: number | null;
+  kills: number | null;
+  deaths: number | null;
+  extra: Record<string, number>;
   character_name: string;
   confident: boolean;
 }
@@ -208,34 +245,64 @@ export type ScoreReader = (image: Uint8Array, mimeType: string) => Promise<Readi
 /** Gemini said "too many requests" (free tier limit): stop for now, the next run carries on. */
 export class RateLimited extends Error {}
 
-export const READ_PROMPT = `This is a screenshot from the online game Trickster Online, posted by a guild member to report their guild war score.
-There are two kinds of guild war:
-- "castle": the castle siege war (วอร์ตีปราสาท), held on Saturdays
-- "stone": the guardian stone war (วอร์พิทักษ์หิน), held on Sundays
-Read the screenshot and answer:
-- war_type: "castle" or "stone" if the screen shows which war it is, "unknown" if it doesn't, "not_score" if this is not a war score screen at all
-- score: the member's own war score as a whole number (no commas or dots), or null if you can't read it
-- character_name: the character name shown next to the score, or "" if none
-- confident: true only if the score digits are clearly readable and you are sure it is the member's own score`;
+export const READ_PROMPT = `This is a screenshot from the online game Trickster Online, posted by a guild member to report their guild war result.
+The game has two guild wars:
+- "castle": the castle siege war (วอร์ตีปราสาท), on Saturdays
+- "stone": the guardian stone war (วอร์พิทักษ์หิน), on Sundays
 
+The screen is usually the war results board. Its title reads like "ผลวอร์ย้อนหลัง · วอร์พิทักษ์หิน" (or วอร์ตีปราสาท).
+Under the title are tabs for past wars such as "13/12 23:00"; the selected tab is filled blue.
+The table lists the top 10 players, and the member's OWN row is highlighted with a solid blue background
+(at the bottom after "...", or in place if they are in the top 10). The picture may also be just that one
+highlighted row cropped out, with no title or column headers.
+Columns, left to right: # (rank), ชื่อ (name), Title (badges, ignore), ฆ่า (kills), ตาย (deaths),
+ดาเมจหิน (stone damage), หินแตก (stones broken, "-" means 0), คะแนน (score). Numbers use commas for thousands.
+The castle war board may have other columns; put any extra numeric columns in the matching fields if they are
+stone damage or stones broken, otherwise leave those null.
+
+Read ONLY the highlighted row. Answer:
+- war_type: "castle" or "stone" from the title, "unknown" if no title is visible, "not_score" if this is not a war result at all
+- war_date: the selected tab's date exactly as shown, like "13/12", or "" if not visible
+- rank, score, kills, deaths, stone_damage, stones_broken: whole numbers without commas, null if not visible
+- character_name: the name in the highlighted row, exactly as written
+- confident: true only if there is exactly one highlighted row and its score is clearly readable`;
+
+const NUM = { type: "INTEGER", nullable: true };
 const RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
     war_type: { type: "STRING", enum: ["castle", "stone", "unknown", "not_score"] },
-    score: { type: "INTEGER", nullable: true },
+    war_date: { type: "STRING" },
+    rank: NUM,
+    score: NUM,
+    kills: NUM,
+    deaths: NUM,
+    stone_damage: NUM,
+    stones_broken: NUM,
     character_name: { type: "STRING" },
     confident: { type: "BOOLEAN" },
   },
-  required: ["war_type", "score", "character_name", "confident"],
+  required: ["war_type", "war_date", "rank", "score", "kills", "deaths", "character_name", "confident"],
 };
 
+const whole = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+
 export function parseReading(text: string): Reading {
-  const j = JSON.parse(text) as { war_type?: string; score?: unknown; character_name?: unknown; confident?: unknown };
+  const j = JSON.parse(text) as Record<string, unknown>;
   const notScore = j.war_type === "not_score";
-  const score = typeof j.score === "number" && Number.isFinite(j.score) && j.score >= 0 ? Math.round(j.score) : null;
+  const extra: Record<string, number> = {};
+  for (const k of ["stone_damage", "stones_broken"]) {
+    const v = whole(j[k]);
+    if (v !== null) extra[k] = v;
+  }
   return {
     war_type: j.war_type === "castle" || j.war_type === "stone" ? j.war_type : null,
-    score: notScore ? null : score,
+    war_date: typeof j.war_date === "string" ? j.war_date.trim().slice(0, 20) : "",
+    score: notScore ? null : whole(j.score),
+    rank: whole(j.rank),
+    kills: whole(j.kills),
+    deaths: whole(j.deaths),
+    extra,
     character_name: typeof j.character_name === "string" ? j.character_name.trim().slice(0, 40) : "",
     confident: !notScore && j.confident === true,
   };
@@ -314,6 +381,10 @@ async function readOne(
     war_type: null,
     war_date: null,
     score: null,
+    rank: null,
+    kills: null,
+    deaths: null,
+    extra: {},
     status: "review",
     note: "",
     posted_at: posted.toISOString(),
@@ -324,10 +395,10 @@ async function readOne(
   if (await d.store.hashSeen(guildId, row.image_hash)) return { ...row, status: "duplicate", note: "รูปนี้เคยส่งแล้ว" };
 
   const r = await d.read(img.data, img.type);
-  const war = resolveWar(r.war_type, posted);
+  const war = resolveWar(r.war_type, posted, r.war_date);
   row.war_type = war?.type ?? null;
   row.war_date = war?.date ?? null;
-  row.score = r.score;
+  Object.assign(row, { score: r.score, rank: r.rank, kills: r.kills, deaths: r.deaths, extra: r.extra });
   const problems: string[] = [];
   if (r.score === null) problems.push("อ่านคะแนนไม่ออก");
   else if (!r.confident) problems.push("ไม่แน่ใจตัวเลข");
@@ -340,13 +411,19 @@ async function readOne(
   return { ...row, status: problems.length ? "review" : "counted", note: problems.join(", ") };
 }
 
+/** " (ฆ่า 45 · ตาย 23 · อันดับ 11)" when the board showed them */
+function kd(r: Pick<WarScore, "kills" | "deaths" | "rank">): string {
+  const parts = [r.kills !== null ? `ฆ่า ${r.kills}` : "", r.deaths !== null ? `ตาย ${r.deaths}` : "", r.rank !== null ? `อันดับ ${r.rank}` : ""].filter(Boolean);
+  return parts.length ? ` (${parts.join(" · ")})` : "";
+}
+
 function replyFor(rows: WarScore[]): string {
   return rows
     .map((r) => {
       const war = r.war_type && r.war_date ? `${WAR_EMOJI[r.war_type]} ${WAR_NAME[r.war_type]} ${thaiDate(r.war_date)}` : "";
       switch (r.status) {
         case "counted":
-          return `${REACT.counted} บันทึก **${fmt(r.score!)}** คะแนน · ${war}`;
+          return `${REACT.counted} บันทึก **${fmt(r.score!)}** คะแนน${kd(r)} · ${war}`;
         case "review":
           return `${REACT.review} รอแอดมินตรวจ${r.score !== null ? ` (อ่านได้ ${fmt(r.score)})` : ""}: ${r.note}`;
         case "duplicate":
@@ -397,7 +474,7 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
         rows.push({
           guild_id: ch.guild_id, channel_id: ch.channel_id, message_id: m.id, idx: 0, user_id: m.author.id,
           image_url: pics[0].url, image_hash: "", war_type: null, war_date: null, score: null,
-          status: "review", note: "บอทอ่านรูปไม่สำเร็จ", posted_at: new Date(m.timestamp).toISOString(),
+          rank: null, kills: null, deaths: null, extra: {}, status: "review", note: "บอทอ่านรูปไม่สำเร็จ", posted_at: new Date(m.timestamp).toISOString(),
         });
       }
       await d.store.insert(rows);
@@ -480,7 +557,7 @@ export function effectiveScores(rows: WarScore[]): WarScore[] {
 export interface Performance {
   type: WarType;
   /** Newest first: date and score */
-  wars: { date: string; score: number }[];
+  wars: { date: string; score: number; kills: number | null; deaths: number | null; rank: number | null }[];
   average: number;
   /** Newest score minus the one before, or null with fewer than two wars. */
   change: number | null;
@@ -493,7 +570,7 @@ export function performance(rows: WarScore[], userId: string, count = 8): Perfor
       .filter((r) => r.war_type === type)
       .sort((a, b) => b.war_date!.localeCompare(a.war_date!))
       .slice(0, count)
-      .map((r) => ({ date: r.war_date!, score: r.score! }));
+      .map((r) => ({ date: r.war_date!, score: r.score!, kills: r.kills, deaths: r.deaths, rank: r.rank }));
     const average = wars.length ? Math.round(wars.reduce((s, w) => s + w.score, 0) / wars.length) : 0;
     return { type, wars, average, change: wars.length >= 2 ? wars[0].score - wars[1].score : null };
   });
@@ -566,7 +643,8 @@ export async function rankingReply(d: Deps, store: WarScoreStore, guildId: strin
   const medal = ["🥇", "🥈", "🥉"];
   const lines = war.map((r, n) => {
     const m = byUser.get(r.user_id)!;
-    return `${medal[n] ?? `\`${String(n + 1).padStart(2)}\``} ${STAT_EMOJI[CHARACTERS[m.char_id].stat]} **${m.name}** · ${fmt(r.score!)}`;
+    const k = r.kills !== null && r.deaths !== null ? ` · ${r.kills}/${r.deaths}` : "";
+    return `${medal[n] ?? `\`${String(n + 1).padStart(2)}\``} ${STAT_EMOJI[CHARACTERS[m.char_id].stat]} **${m.name}** · ${fmt(r.score!)}${k}`;
   });
   const total = war.reduce((s, r) => s + r.score!, 0);
   const fields = [];
@@ -582,7 +660,7 @@ export async function rankingReply(d: Deps, store: WarScoreStore, guildId: strin
         color: 0xc0392b,
         description: trimLines(lines) || "ยังไม่มีสมาชิกส่งคะแนน",
         fields,
-        footer: { text: `ส่งแล้ว ${war.length} คน · รวม ${fmt(total)} คะแนน` },
+        footer: { text: `ส่งแล้ว ${war.length} คน · รวม ${fmt(total)} คะแนน · ตัวเลขท้าย = ฆ่า/ตาย` },
       },
     ],
   };
@@ -595,7 +673,7 @@ export async function myPerformanceReply(store: WarScoreStore, guildId: string, 
     if (!p.wars.length) return { name: `${WAR_EMOJI[p.type]} ${WAR_NAME[p.type]}`, value: "ยังไม่มีคะแนน" };
     const arrow = p.change === null ? "" : p.change > 0 ? ` · 📈 +${fmt(p.change)}` : p.change < 0 ? ` · 📉 ${fmt(p.change)}` : " · ➖ เท่าเดิม";
     const max = Math.max(...p.wars.map((w) => w.score));
-    const list = p.wars.map((w) => `${thaiDate(w.date)} · **${fmt(w.score)}**${w.score === max && p.wars.length > 1 ? " ⭐" : ""}`);
+    const list = p.wars.map((w) => `${thaiDate(w.date)} · **${fmt(w.score)}**${kd(w)}${w.score === max && p.wars.length > 1 ? " ⭐" : ""}`);
     return {
       name: `${WAR_EMOJI[p.type]} ${WAR_NAME[p.type]} (เฉลี่ย ${fmt(p.average)}${arrow})`,
       value: list.join("\n").slice(0, 1024),

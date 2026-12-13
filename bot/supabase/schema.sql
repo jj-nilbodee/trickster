@@ -151,6 +151,10 @@ create table if not exists public.war_scores (
   war_type   text        check (war_type in ('castle', 'stone')),   -- castle = ตีปราสาท (Sat), stone = พิทักษ์หิน (Sun)
   war_date   date,                               -- Thai date of the war
   score      bigint,
+  rank       integer,                            -- place on the results board (all guilds)
+  kills      integer,
+  deaths     integer,
+  extra      jsonb       not null default '{}', -- war-specific columns, e.g. stone_damage, stones_broken
   status     text        not null check (status in ('counted', 'review', 'duplicate', 'cancelled', 'rejected')),
   note       text        not null default '',
   posted_at  timestamptz not null,
@@ -161,6 +165,11 @@ create index if not exists war_scores_guild_war on public.war_scores (guild_id, 
 create index if not exists war_scores_guild_hash on public.war_scores (guild_id, image_hash);
 alter table public.score_channels enable row level security;
 alter table public.war_scores enable row level security;
+-- If war_scores was created before these columns existed:
+alter table public.war_scores add column if not exists rank integer;
+alter table public.war_scores add column if not exists kills integer;
+alter table public.war_scores add column if not exists deaths integer;
+alter table public.war_scores add column if not exists extra jsonb not null default '{}';
 
 -- Every 5 minutes, read new pictures (change the URL to your Vercel domain). Uses the news cron secret.
 select cron.schedule('trickster-warscores', '*/5 * * * *', $$

@@ -460,8 +460,8 @@ group("war score web page", () => {
     const scores = new MemoryScores();
     scores.chans = [{ guild_id: "g1", channel_id: "ch", last_message_id: null, delete_read: true }];
     scores.rows = [
-      row({ message_id: "1", user_id: "u1", war_type: "stone", war_date: "2026-12-13", score: 9000, kills: 30, deaths: 10 }),
-      row({ message_id: "2", user_id: "u1", war_type: "stone", war_date: "2026-12-06", score: 7000 }),
+      row({ message_id: "1", user_id: "u1", war_type: "stone", war_date: "2026-12-13", score: 9000, kills: 30, deaths: 10, extra: { stone_damage: 40, stones_broken: 0 } }),
+      row({ message_id: "2", user_id: "u1", war_type: "stone", war_date: "2026-12-06", score: 7000, kills: 20, deaths: 20, extra: { stone_damage: 20 } }),
       row({ message_id: "3", user_id: "u2", war_type: "stone", war_date: "2026-12-13", score: 12000 }),
       row({ message_id: "4", user_id: "u2", status: "review", note: "ไม่แน่ใจตัวเลข" }),
     ];
@@ -477,7 +477,8 @@ group("war score web page", () => {
     const s = await warWebSummary(w, "Bearer " + signSession(key, LEADER), 4);
     expect(s.types.stone.dates).toEqual(["2026-12-13", "2026-12-06", "2026-11-29", "2026-11-22"]);
     expect(s.types.stone.members.map((m) => [m.name, m.avg])).toEqual([["Sppo", 12000], ["Mingo", 8000]]);
-    expect(s.types.stone.members[1].wars[0]).toMatchObject({ score: 9000, kills: 30, deaths: 10 });
+    expect(s.types.stone.members[1].wars[0]).toMatchObject({ score: 9000, kills: 30, deaths: 10, stone: 40 });
+    expect(s.types.stone.members[1]).toMatchObject({ kills: 25, deaths: 15, stone: 30 });
     expect(s.types.stone.members[0].wars[1]).toMatchObject({ score: null, leave: true });
     expect(s.types.stone.sentLast).toBe(2);
     expect(s.types.castle.members.every((m) => m.sent === 0)).toBe(true);

@@ -117,14 +117,15 @@ function render() {
   const lastAvg = lastScores.length ? Math.round(lastScores.reduce((a, b) => a + b, 0) / lastScores.length) : null;
   // Top score in each war column
   const top = t.dates.map((_, i) => Math.max(-1, ...t.members.map((x) => x.wars[i].score ?? -1)));
-  const val = (x, col) => (col === "name" ? x.name.toLowerCase() : col === "avg" ? x.avg ?? -1 : col === "best" ? x.best ?? -1 : col === "sent" ? x.sent : x.wars[col].score ?? (x.wars[col].leave ? -0.5 : -1));
+  const stoneCols = state.type === "stone";
+  const val = (x, col) => (col === "name" ? x.name.toLowerCase() : ["avg", "best", "kills", "deaths", "stone"].includes(col) ? x[col] ?? -1 : col === "sent" ? x.sent : x.wars[col].score ?? (x.wars[col].leave ? -0.5 : -1));
   const rows = t.members
     .filter((x) => !q || x.name.toLowerCase().includes(q))
     .slice()
     .sort((a, b) => { const A = val(a, state.sort.col), B = val(b, state.sort.col); return (A < B ? -1 : A > B ? 1 : 0) * state.sort.dir || a.name.localeCompare(b.name); });
   const head = (col, label) => `<th data-col="${col}"${state.sort.col == col ? ` aria-sort="${state.sort.dir < 0 ? "descending" : "ascending"}"` : ""}>${label}${state.sort.col == col ? (state.sort.dir < 0 ? " ▾" : " ▴") : ""}</th>`;
   const cell = (w, i) => w.score !== null
-    ? `<td class="${w.score === top[i] ? "top" : ""}">${fmt(w.score)}${w.kills !== null ? `<span class="kd">${w.kills}/${w.deaths}</span>` : ""}</td>`
+    ? `<td class="${w.score === top[i] ? "top" : ""}">${fmt(w.score)}${w.kills !== null ? `<span class="kd">${w.kills}/${w.deaths}${stoneCols && w.stone !== null ? ` · ${fmt(w.stone)}` : ""}</span>` : ""}</td>`
     : w.leave ? '<td class="leave">ลา</td>' : '<td class="none">–</td>';
 
   app.innerHTML = `
@@ -140,10 +141,10 @@ function render() {
       <div class="stat"><b>${d.pending.length}</b><span>รูปรอตรวจ</span></div>
     </div>
     <div class="wrap"><table>
-      <thead><tr>${head("name", "ชื่อ")}${head("avg", "เฉลี่ย")}${head("best", "สูงสุด")}${head("sent", "ส่ง")}${t.dates.map((x, i) => head(i, day(x))).join("")}</tr></thead>
-      <tbody>${rows.map((x) => `<tr><td>${esc(x.name)}</td><td class="avg">${fmt(x.avg)}</td><td>${fmt(x.best)}</td><td>${x.sent}/${t.dates.length}</td>${x.wars.map(cell).join("")}</tr>`).join("") || `<tr><td colspan="${4 + t.dates.length}" class="muted">ไม่พบชื่อนี้</td></tr>`}</tbody>
+      <thead><tr>${head("name", "ชื่อ")}${head("avg", "เฉลี่ย")}${head("best", "สูงสุด")}${head("kills", "ฆ่า")}${head("deaths", "ตาย")}${stoneCols ? head("stone", "ตีหิน") : ""}${head("sent", "ส่ง")}${t.dates.map((x, i) => head(i, day(x))).join("")}</tr></thead>
+      <tbody>${rows.map((x) => `<tr><td>${esc(x.name)}</td><td class="avg">${fmt(x.avg)}</td><td>${fmt(x.best)}</td><td>${fmt(x.kills)}</td><td>${fmt(x.deaths)}</td>${stoneCols ? `<td>${fmt(x.stone)}</td>` : ""}<td>${x.sent}/${t.dates.length}</td>${x.wars.map(cell).join("")}</tr>`).join("") || `<tr><td colspan="${(stoneCols ? 7 : 6) + t.dates.length}" class="muted">ไม่พบชื่อนี้</td></tr>`}</tbody>
     </table></div>
-    <p class="muted" style="font-size:12px">ตัวเลขเล็กใต้คะแนน = ฆ่า/ตาย · สีเขียว = สูงสุดของวอร์นั้น · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
+    <p class="muted" style="font-size:12px">ฆ่า ตาย ตีหิน = ค่าเฉลี่ยจากวอร์ที่ส่ง · ตัวเลขเล็กใต้คะแนน = ฆ่า/ตาย${stoneCols ? " · ตีหิน" : ""} · สีเขียว = สูงสุดของวอร์นั้น · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
     <h2>❓ รอตรวจ (${d.pending.length})</h2>
     <div class="pending">${d.pending.map((p) => `<div class="item"><b>${esc(p.name)}</b> · ${p.war_type ? NAME[p.war_type] : "ไม่รู้วอร์"}${p.war_date ? " " + day(p.war_date) : ""} · ${fmt(p.score)} · ${esc(p.note)} · <a href="${esc(p.link)}" target="_blank" rel="noopener">ดูรูปใน Discord</a></div>`).join("") || '<p class="muted">ไม่มีรายการรอตรวจ 🎉</p>'}</div>
     <p class="muted" style="font-size:12px">แก้รูปที่รอตรวจได้ด้วยคำสั่ง <code>/warscore</code> ใน Discord · อัปเดต ${day(d.today)}</p>`;

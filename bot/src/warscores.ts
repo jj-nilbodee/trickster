@@ -714,7 +714,12 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
         const kd = withKd.length
           ? ` · ฆ่า/ตาย ${Math.round(withKd.reduce((s, r) => s + r.kills!, 0) / withKd.length)}/${Math.round(withKd.reduce((s, r) => s + r.deaths!, 0) / withKd.length)}`
           : "";
-        const line = `**${m.name}** · ${cells.join(" | ")}${sent.length ? ` · เฉลี่ย **${fmt(avg)}**${kd}` : ""}`;
+        const withStone = sent.filter((r) => typeof r.extra?.stone_damage === "number");
+        const stone =
+          type === "stone" && withStone.length
+            ? ` · ตีหิน ${fmt(Math.round(withStone.reduce((s, r) => s + (r.extra.stone_damage as number), 0) / withStone.length))}`
+            : "";
+        const line = `**${m.name}** · ${cells.join(" | ")}${sent.length ? ` · เฉลี่ย **${fmt(avg)}**${kd}${stone}` : ""}`;
         return { avg, sent: sent.length, line };
       })
       .sort((a, b) => b.avg - a.avg);

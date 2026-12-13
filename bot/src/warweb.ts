@@ -29,6 +29,8 @@ export interface WebWar {
   score: number | null;
   kills: number | null;
   deaths: number | null;
+  /** ดาเมจหิน (stone damage) from the board */
+  stone: number | null;
   leave: boolean;
 }
 
@@ -38,6 +40,10 @@ export interface WebMember {
   sent: number;
   avg: number | null;
   best: number | null;
+  /** Averages over the wars where the board showed them */
+  kills: number | null;
+  deaths: number | null;
+  stone: number | null;
 }
 
 export interface WebSummary {
@@ -74,15 +80,30 @@ export async function warWebSummary(w: WebDeps, authHeader: string | null, wars 
     const list = members.map((m): WebMember => {
       const ws = dates[type].map((date): WebWar => {
         const r = score.get(`${m.user_id}|${type}|${date}`);
-        return { date, score: r?.score ?? null, kills: r?.kills ?? null, deaths: r?.deaths ?? null, leave: !r && leave.has(`${m.user_id}|${date}`) };
+        const stone = r?.extra?.stone_damage;
+        return {
+          date,
+          score: r?.score ?? null,
+          kills: r?.kills ?? null,
+          deaths: r?.deaths ?? null,
+          stone: typeof stone === "number" ? stone : null,
+          leave: !r && leave.has(`${m.user_id}|${date}`),
+        };
       });
       const got = ws.filter((x) => x.score !== null).map((x) => x.score!);
+      const mean = (k: "kills" | "deaths" | "stone") => {
+        const v = ws.filter((x) => x.score !== null && x[k] !== null).map((x) => x[k]!);
+        return v.length ? Math.round(v.reduce((s, n) => s + n, 0) / v.length) : null;
+      };
       return {
         name: m.name,
         wars: ws,
         sent: got.length,
         avg: got.length ? Math.round(got.reduce((s, n) => s + n, 0) / got.length) : null,
         best: got.length ? Math.max(...got) : null,
+        kills: mean("kills"),
+        deaths: mean("deaths"),
+        stone: mean("stone"),
       };
     });
     list.sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1) || a.name.localeCompare(b.name));

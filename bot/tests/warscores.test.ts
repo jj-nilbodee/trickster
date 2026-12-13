@@ -364,7 +364,7 @@ group("rankings and performance", () => {
     expect(castle.footer.text).toContain("1/2");
   });
 
-  it("/warsummary answers only in the leaders' channel, for everyone there to see", async () => {
+  it("/warsummary answers only in the leaders' channel, just to the one who typed it", async () => {
     const scores = new MemoryScores();
     scores.rows = [row({ user_id: "u1", war_date: "2026-12-12", score: 4643 })];
     const replies: any[] = [];
@@ -383,7 +383,7 @@ group("rankings and performance", () => {
     expect(JSON.stringify(elsewhere.response)).toContain("เฉพาะในช่อง");
     expect(elsewhere.after).toBeUndefined();
     const there = await run("1581691355388842237");
-    expect((there.response as any).data.flags).toBe(0); // not just for the one who typed it
+    expect((there.response as any).data.flags).toBe(1 << 6); // ephemeral
     await there.after?.();
     expect(replies[0].embeds[0].description).toContain("**Mingo** · 4,643");
   });

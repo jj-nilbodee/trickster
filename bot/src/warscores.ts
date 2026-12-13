@@ -464,8 +464,8 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
       await d.store.insert(rows);
       budget.images -= pics.length;
       result.read += pics.length;
-      // The bot posts nothing in the channel: scores show only in the buttons and /warsummary.
-      // Counted and repeated pictures are deleted; the rest get a reaction.
+      // The bot posts nothing in the channel: scores show only in /warsummary.
+      // Counted and repeated pictures are deleted; the rest stay for the leaders to check.
       if (ch.delete_read && rows.every((r) => r.status === "counted" || r.status === "duplicate")) {
         try {
           await d.discord.deleteMessage(ch.channel_id, m.id);
@@ -475,8 +475,7 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
           console.error("deleting picture failed (needs Manage Messages)", m.id, e);
         }
       }
-      const emojis = [...new Set(rows.map((r) => REACT[r.status as keyof typeof REACT]))];
-      for (const e of emojis) await safe(d.discord.addReaction(ch.channel_id, m.id, e), "reacting failed");
+      // No reaction either: pictures that weren't counted show up in /warsummary for the leaders
     }
     last = m.id;
   }
@@ -504,7 +503,6 @@ export async function sweepChannel(d: SweepDeps, ch: ScoreChannel, budget: { ima
       const who = await d.discord.reactionUsers(ch.channel_id, id, CANCEL).catch(() => [] as string[]);
       if (!who.includes(poster)) continue;
       await d.store.setStatus(id, "cancelled", "เจ้าของกด ❌");
-      await safe(d.discord.addReaction(ch.channel_id, id, REACT.cancelled), "reacting failed");
       result.cancelled++;
     }
   }
@@ -722,7 +720,9 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
       footer: { text: `วอร์ล่าสุดส่งแล้ว ${sentLast}/${members.length} คน · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · เฉลี่ยจากวอร์ที่ส่ง` },
     };
   });
-  return { content: "", embeds };
+  // Pictures the bot couldn't count, for the leaders to fix with /warscore
+  const pending = await pendingReply(store, guildId);
+  return { content: "", embeds: [...embeds, ...(pending.embeds ?? [])] };
 }
 
 /** The leaders' private channel: /warsummary works only there. */

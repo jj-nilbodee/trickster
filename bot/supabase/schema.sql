@@ -179,5 +179,6 @@ select cron.schedule('trickster-warscores', '*/5 * * * *', $$
     url := 'https://upper-trickster.vercel.app/api/warscore-cron',
     headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-secret', (select value from public.app_secrets where name = 'news_cron')),
-    body := '{}'::jsonb)
+    body := '{}'::jsonb,
+    timeout_milliseconds := 300000)
 $$);

@@ -310,7 +310,7 @@ export function parseReading(text: string): Reading {
   };
 }
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.6-flash";
 
 export function geminiReader(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetcher: typeof fetch = fetch): ScoreReader {
   return async (image, mimeType) => {

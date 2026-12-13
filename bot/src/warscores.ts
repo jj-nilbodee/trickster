@@ -409,12 +409,14 @@ async function readOne(
   if (r.score === null) problems.push("อ่านคะแนนไม่ออก");
   else if (!r.confident) problems.push("ไม่แน่ใจตัวเลข");
   if (!war) problems.push("ไม่รู้ว่าเป็นวอร์ไหน");
+  // The score always goes to the poster's registered name; a different name in the picture is only noted
+  const notes = [...problems];
   if (r.character_name) {
     const me = await d.members.get(guildId, m.author.id).catch(() => null);
     if (me && normName(me.name) && normName(r.character_name) !== normName(me.name))
-      problems.push(`ชื่อในรูป (${r.character_name}) ไม่ตรงกับที่ลงทะเบียน (${me.name})`);
+      notes.push(`ชื่อในรูป (${r.character_name}) ไม่ตรงกับที่ลงทะเบียน (${me.name})`);
   }
-  return { ...row, status: problems.length ? "review" : "counted", note: problems.join(", ") };
+  return { ...row, status: problems.length ? "review" : "counted", note: notes.join(", ") };
 }
 
 /** " (ฆ่า 45 · ตาย 23 · อันดับ 11)" when the board showed them */

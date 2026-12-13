@@ -219,7 +219,7 @@ group("sweep", () => {
     expect(scores.rows).toHaveLength(1);
   });
 
-  it("sends unsure readings, wrong names and non-members aside, and catches repeats", async () => {
+  it("sends unsure readings and non-members aside, counts other names for the poster, and catches repeats", async () => {
     const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
     const c = picture(msgAt(SAT_NIGHT, 3), "stranger", SAT_NIGHT);
@@ -230,7 +230,8 @@ group("sweep", () => {
     });
     await runScoreSweep(deps);
     const status = Object.fromEntries(scores.rows.map((r) => [r.message_id, r.status]));
-    expect(status).toEqual({ [a.id]: "review", [b.id]: "review", [c.id]: "rejected", [dup.id]: "duplicate" });
+    // A different name in the picture still counts for the poster's registered name
+    expect(status).toEqual({ [a.id]: "review", [b.id]: "counted", [c.id]: "rejected", [dup.id]: "duplicate" });
     expect(scores.rows.find((r) => r.message_id === b.id)!.note).toContain("ไม่ตรง");
     expect(d.reactions).toEqual([]);
   });

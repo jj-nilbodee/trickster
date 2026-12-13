@@ -16,7 +16,7 @@ import {
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
 import { handleLeave, leavePanelMessage } from "./leave.js";
-import { fixScoreAction, handleScores, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
+import { fixScoreAction, handleScores, postSummaryAction, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -141,6 +141,12 @@ export const COMMANDS = [
     ],
   },
   {
+    name: "warsummary",
+    description: "ส่งสรุปคะแนนวอร์ทั้งกิลด์ไปที่ช่องลับของหัวหน้า (สำหรับแอดมิน)",
+    ...GUILD_ONLY,
+    default_member_permissions: String(1 << 5), // Manage Server
+  },
+  {
     name: "unregister",
     description: "ลบข้อมูลตัวละคร (แอดมินลบของคนอื่นได้)",
     ...GUILD_ONLY,
@@ -226,6 +232,12 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
         const again = leave ? "/panel type:ลาวอร์" : "/panel";
         return { content: `ตั้งแผงปุ่ม${leave ? "ลาวอร์" : ""}แล้ว ✅ ถ้าอยากย้ายช่อง ลบข้อความเดิมแล้วใช้ ${again} ในช่องใหม่` };
       });
+    }
+    case "warsummary": {
+      const scores = d.scores;
+      if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
+      const today = new Date((d.now ? d.now() : new Date()).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+      return deferred(i, d, () => postSummaryAction(d, scores, guildId, today));
     }
     case "warscore": {
       const scores = d.scores;

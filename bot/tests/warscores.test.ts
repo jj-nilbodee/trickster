@@ -364,6 +364,31 @@ group("rankings and performance", () => {
     expect(castle.footer.text).toContain("1/2");
   });
 
+  it("/warsummary posts the summary to the leaders' channel", async () => {
+    const scores = new MemoryScores();
+    scores.rows = [row({ user_id: "u1", war_date: "2026-12-12", score: 4643 })];
+    const posted: { channel: string; m: any }[] = [];
+    const replies: any[] = [];
+    const deps: Deps = {
+      store: memberStore,
+      discord: {
+        editReply: async (_a: string, _t: string, m: object) => void replies.push(m),
+        createMessage: async (channel: string, m: object) => void posted.push({ channel, m }),
+        memberIdsWithRole: async () => new Set(["u1", "u2"]),
+      } as any,
+      scores,
+      now: () => new Date("2026-12-13T15:00:00Z"),
+    };
+    const h = await handleInteraction(
+      { type: 2, token: "t", application_id: "a", guild_id: "g1", channel_id: "ch", member: { user: { id: "u1" }, roles: [] }, data: { name: "warsummary" } },
+      deps,
+    );
+    await h.after?.();
+    expect(posted[0].channel).toBe("1581691355388842237");
+    expect(posted[0].m.embeds[0].description).toContain("**Mingo** · 4,643");
+    expect(replies[0].content).toContain("<#1581691355388842237>");
+  });
+
   it("lets an admin fix a score by hand", async () => {
     const scores = new MemoryScores();
     scores.rows = [row({ message_id: "123456789012345678", status: "review", war_type: null, war_date: null, score: null })];

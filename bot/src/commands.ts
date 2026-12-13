@@ -16,6 +16,7 @@ import {
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
 import { handleLeave, leavePanelMessage } from "./leave.js";
+import { SUMMARY_CHANNEL_ID, fixScoreAction, handleScores, leaderSummaryReply, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -23,6 +24,7 @@ export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.j
 
 const STRING = 3,
   INTEGER = 4,
+  BOOLEAN = 5,
   USER = 6;
 
 const characterOption = (required: boolean) => ({
@@ -97,7 +99,7 @@ export const COMMANDS = [
   },
   {
     name: "panel",
-    description: "ตั้งแผงปุ่มถาวรในช่องนี้ ลงทะเบียนหรือลาวอร์ (สำหรับแอดมิน)",
+    description: "ตั้งแผงปุ่มถาวรในช่องนี้ ลงทะเบียน ลาวอร์ หรือส่งคะแนนวอร์ (สำหรับแอดมิน)",
     ...GUILD_ONLY,
     default_member_permissions: String(1 << 5), // Manage Server
     options: [
@@ -109,9 +111,39 @@ export const COMMANDS = [
         choices: [
           { name: "ลงทะเบียน", value: "register" },
           { name: "ลาวอร์", value: "leave" },
+          { name: "คะแนนวอร์ (บอทอ่านรูปในช่องนี้)", value: "scores" },
         ],
       },
+      { type: INTEGER, name: "days", description: "คะแนนวอร์: อ่านรูปที่โพสต์ไปแล้วย้อนหลังกี่วัน (ว่างไว้ = 7)", required: false, min_value: 0, max_value: 30 },
+      { type: BOOLEAN, name: "delete", description: "คะแนนวอร์: ลบรูปที่อ่านแล้ว เหลือบรรทัดสรุปไว้แทน (ว่างไว้ = ลบ)", required: false },
     ],
+  },
+  {
+    name: "warscore",
+    description: "แก้หรือยกเลิกคะแนนวอร์จากรูป (สำหรับแอดมิน)",
+    ...GUILD_ONLY,
+    default_member_permissions: String(1 << 5), // Manage Server
+    options: [
+      { type: STRING, name: "message", description: "ลิงก์ข้อความที่มีรูป (คลิกขวา > Copy Message Link)", required: true },
+      { type: INTEGER, name: "score", description: "คะแนนที่ถูกต้อง", required: false, min_value: 0 },
+      {
+        type: STRING,
+        name: "war",
+        description: "วอร์ไหน (ว่างไว้ = ตามที่บอทอ่าน)",
+        required: false,
+        choices: [
+          { name: "วอร์ตีปราสาท (เสาร์)", value: "castle" },
+          { name: "วอร์พิทักษ์หิน (อาทิตย์)", value: "stone" },
+        ],
+      },
+      { type: INTEGER, name: "picture", description: "รูปที่เท่าไหร่ในข้อความ (ว่างไว้ = รูปแรก)", required: false, min_value: 1, max_value: 10 },
+      { type: BOOLEAN, name: "remove", description: "ยกเลิกคะแนนรูปนี้", required: false },
+    ],
+  },
+  {
+    name: "warsummary",
+    description: "สรุปคะแนนวอร์ทั้งกิลด์ (ใช้ได้เฉพาะในช่องลับของหัวหน้า)",
+    ...GUILD_ONLY,
   },
   {
     name: "unregister",
@@ -144,6 +176,7 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
   if (i.type === InteractionType.MESSAGE_COMPONENT || i.type === InteractionType.MODAL_SUBMIT) {
     const cid = i.data.custom_id ?? "";
     if (cid.startsWith("leave:")) return handleLeave(i, d);
+    if (cid.startsWith("ws:")) return handleScores(i, d);
     return handlePanel(i, d);
   }
   if (i.type !== InteractionType.APPLICATION_COMMAND) return { response: msg("ไม่รู้จักคำสั่งนี้") };
@@ -176,12 +209,48 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       return { response: partyLinkResponse(d, i) };
     case "panel": {
       const channelId = i.channel_id!;
-      const leave = opt<string>("type") === "leave";
+      const type = opt<string>("type") ?? "register";
       return deferred(i, d, async () => {
+        if (type === "scores") {
+          if (!d.scores) return { content: "ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน (ต้องรัน SQL ส่วน war_scores ก่อน)" };
+          await d.discord.createMessage(channelId, scorePanelMessage());
+          // Read pictures already posted in the last `days` days too
+          const days = opt<number>("days") ?? 7;
+          const del = opt<boolean>("delete") ?? true;
+          const now = d.now ? d.now() : new Date();
+          await d.scores.setChannel(guildId, channelId, snowflakeAt(new Date(now.getTime() - days * 86400_000)), del);
+          return {
+            content:
+              `ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปในช่องนี้ทุก 5 นาที${days ? ` รวมรูปที่โพสต์ไปแล้วย้อนหลัง ${days} วัน (ครั้งละ 8 รูป)` : ""}` +
+              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ เหลือบรรทัดสรุปไว้แทน บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้" : "") +
+              "\n(ย้ายช่องหรือเปลี่ยนการตั้งค่า: ใช้ /panel type:คะแนนวอร์ อีกครั้ง)",
+          };
+        }
+        const leave = type === "leave";
         await d.discord.createMessage(channelId, leave ? leavePanelMessage() : panelMessage());
         const again = leave ? "/panel type:ลาวอร์" : "/panel";
         return { content: `ตั้งแผงปุ่ม${leave ? "ลาวอร์" : ""}แล้ว ✅ ถ้าอยากย้ายช่อง ลบข้อความเดิมแล้วใช้ ${again} ในช่องใหม่` };
       });
+    }
+    case "warsummary": {
+      const scores = d.scores;
+      if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
+      const today = new Date((d.now ? d.now() : new Date()).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+      // Only in the leaders' private channel; whoever can see that channel may use it
+      if (i.channel_id !== SUMMARY_CHANNEL_ID) return { response: msg(`ใช้ /warsummary ได้เฉพาะในช่อง <#${SUMMARY_CHANNEL_ID}>`) };
+      return deferred(i, d, () => leaderSummaryReply(d, scores, guildId, today), { ephemeral: false });
+    }
+    case "warscore": {
+      const scores = d.scores;
+      if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
+      const input = {
+        message: opt<string>("message") ?? "",
+        score: opt<number>("score"),
+        war: opt<WarType>("war"),
+        picture: opt<number>("picture"),
+        remove: opt<boolean>("remove") === true,
+      };
+      return deferred(i, d, () => fixScoreAction(scores, input));
     }
     case "unregister": {
       const target = opt<string>("member") ?? userId;

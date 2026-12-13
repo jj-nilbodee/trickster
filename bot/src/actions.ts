@@ -5,6 +5,7 @@ import { LINK_HOURS } from "./partylink.js";
 import { newsMessage, type NewsItem, type NewsStore } from "./news.js";
 import { DiscordError, EPHEMERAL, ResponseType, type DiscordApi } from "./discord.js";
 import type { LeaveStore } from "./leave.js";
+import type { WarScoreStore } from "./warscores.js";
 
 export interface Deps {
   store: Store;
@@ -16,6 +17,8 @@ export interface Deps {
   fetchNews?: () => Promise<NewsItem[]>;
   /** Guild war leave (ลาวอร์). Missing in tests that don't need it. */
   leaves?: LeaveStore;
+  /** War scores (คะแนนวอร์). Missing in tests that don't need it. */
+  scores?: WarScoreStore;
   /** Current time; tests set it. */
   now?: () => Date;
 }

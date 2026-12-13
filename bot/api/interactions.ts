@@ -8,6 +8,7 @@ import { DiscordRest, verifySignature } from "../src/discord.js";
 import { linkKey, signLink } from "../src/partylink.js";
 import { SupabaseNewsStore, fetchNews } from "../src/news.js";
 import { SupabaseLeaveStore } from "../src/leave.js";
+import { SupabaseWarScoreStore } from "../src/warscores.js";
 
 function env(name: string): string {
   const v = process.env[name];
@@ -26,6 +27,7 @@ function getDeps(origin: string) {
       news: new SupabaseNewsStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       fetchNews: () => fetchNews(),
       leaves: new SupabaseLeaveStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
+      scores: new SupabaseWarScoreStore(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY")),
       partyUrl: (c) => `${process.env.PUBLIC_URL || origin}/party?t=${signLink(key, c)}`,
     };
   }

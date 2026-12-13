@@ -66,7 +66,7 @@ group("war leave panel", () => {
     expect(posted[0].channel).toBe("leave-ch");
     expect(ids).toEqual(["leave:open", "leave:list", "leave:cancel"]);
     const opt = (COMMANDS.find((c) => c.name === "panel") as any).options[0];
-    expect(opt.choices.map((c: any) => c.value)).toEqual(["register", "leave"]);
+    expect(opt.choices.map((c: any) => c.value)).toEqual(["register", "leave", "scores"]);
   });
 
   it("uses Thai dates", () => {

@@ -191,6 +191,8 @@ group("reading", () => {
     expect(sent.contents[0].parts[1].inline_data).toEqual({ mime_type: "image/png", data: "AQI=" });
     const limited = geminiReader("key", "m", (async () => new Response("quota", { status: 429 })) as any);
     await expect(limited(new Uint8Array([1]), "image/png")).rejects.toBeInstanceOf(RateLimited);
+    const busy = geminiReader("key", "m", (async () => new Response("high demand", { status: 503 })) as any);
+    await expect(busy(new Uint8Array([1]), "image/png")).rejects.toBeInstanceOf(RateLimited);
   });
 });
 

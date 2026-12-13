@@ -323,7 +323,8 @@ export function geminiReader(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetch
       }),
       signal: AbortSignal.timeout(45000),
     });
-    if (res.status === 429) throw new RateLimited(await res.text());
+    // Out of quota (429) or Gemini busy (5xx): stop this run and try the same picture again next run
+    if (res.status === 429 || res.status >= 500) throw new RateLimited(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
     if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const body = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const text = body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
@@ -362,7 +363,7 @@ async function defaultFetchImage(url: string) {
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-/** One picture → one row. Throws RateLimited when Gemini is out of quota. */
+/** One picture → one row. Throws RateLimited when Gemini is out of quota or busy. */
 async function readOne(
   d: SweepDeps,
   m: DiscordMessage,

@@ -310,7 +310,7 @@ export function parseReading(text: string): Reading {
   };
 }
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function geminiReader(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetcher: typeof fetch = fetch): ScoreReader {
   return async (image, mimeType) => {
@@ -322,6 +322,9 @@ export function geminiReader(apiKey: string, model = DEFAULT_GEMINI_MODEL, fetch
         generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: RESPONSE_SCHEMA },
       }),
       signal: AbortSignal.timeout(45000),
+    }).catch((e: unknown) => {
+      // No answer in time, or the connection dropped: Gemini is busy, try the same picture next run
+      throw new RateLimited(`Gemini unreachable: ${e instanceof Error ? e.name + " " + e.message : String(e)}`);
     });
     // Out of quota (429) or Gemini busy (5xx): stop this run and try the same picture again next run
     if (res.status === 429 || res.status >= 500) throw new RateLimited(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);

@@ -44,7 +44,7 @@
 
 1. Discord Developer Portal > **Bot** เปิด **Message Content Intent** (ไม่เปิด บอทจะไม่เห็นรูป)
 2. ให้บอทมีสิทธิ์ **View Channel**, **Read Message History**, **Add Reactions**, **Send Messages** และ **Manage Messages** (สำหรับลบรูปที่อ่านแล้ว) ในช่องนั้น
-3. สร้าง API key ฟรีที่ https://aistudio.google.com/apikey ใส่ใน Vercel เป็น `GEMINI_API_KEY` (เปลี่ยนรุ่นได้ด้วย `GEMINI_MODEL` ค่าเริ่มต้น `gemini-3.8-flash`) แล้ว Redeploy
+3. สร้าง API key ฟรีที่ https://aistudio.google.com/apikey ใส่ใน Vercel เป็น `GEMINI_API_KEY` (เปลี่ยนรุ่นได้ด้วย `GEMINI_MODEL` ค่าเริ่มต้น `gemini-3.5-flash-lite`) แล้ว Redeploy
 4. รัน SQL ส่วน `war_scores` ใน [`supabase/schema.sql`](supabase/schema.sql) (มี pg_cron ทุก 5 นาทีเรียก `/api/warscore-cron`)
 
 บอทอ่านไม่เกิน 8 รูปต่อรอบ ถ้าโดนจำกัดโควตาฟรีของ Gemini รูปที่เหลือจะอ่านรอบถัดไป ไม่หาย

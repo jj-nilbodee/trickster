@@ -236,9 +236,9 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       const scores = d.scores;
       if (!scores) return { response: msg("ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน") };
       const today = new Date((d.now ? d.now() : new Date()).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
-      // Only in the leaders' private channel, and only the one who typed it sees the summary
+      // Only in the leaders' private channel; the summary is shown to everyone in that channel
       if (i.channel_id !== SUMMARY_CHANNEL_ID) return { response: msg(`ใช้ /warsummary ได้เฉพาะในช่อง <#${SUMMARY_CHANNEL_ID}>`) };
-      return deferred(i, d, () => leaderSummaryReply(d, scores, guildId, today));
+      return deferred(i, d, () => leaderSummaryReply(d, scores, guildId, today), { ephemeral: false });
     }
     case "warscore": {
       const scores = d.scores;

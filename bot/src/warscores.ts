@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
-import { activeMembers, deferred, msg, type Deps, type Handled, type Interaction } from "./actions.js";
+import { activeMembers, deferred, msg, packEmbeds, type Deps, type Handled, type Interaction } from "./actions.js";
 import { EPHEMERAL, InteractionType, ResponseType, type DiscordApi, type DiscordMessage } from "./discord.js";
 import { thaiDate, thaiToday } from "./leave.js";
 import type { Store } from "./db.js";
@@ -409,12 +409,14 @@ async function readOne(
   if (r.score === null) problems.push("อ่านคะแนนไม่ออก");
   else if (!r.confident) problems.push("ไม่แน่ใจตัวเลข");
   if (!war) problems.push("ไม่รู้ว่าเป็นวอร์ไหน");
+  // The score always goes to the poster's registered name; a different name in the picture is only noted
+  const notes = [...problems];
   if (r.character_name) {
     const me = await d.members.get(guildId, m.author.id).catch(() => null);
     if (me && normName(me.name) && normName(r.character_name) !== normName(me.name))
-      problems.push(`ชื่อในรูป (${r.character_name}) ไม่ตรงกับที่ลงทะเบียน (${me.name})`);
+      notes.push(`ชื่อในรูป (${r.character_name}) ไม่ตรงกับที่ลงทะเบียน (${me.name})`);
   }
-  return { ...row, status: problems.length ? "review" : "counted", note: problems.join(", ") };
+  return { ...row, status: problems.length ? "review" : "counted", note: notes.join(", ") };
 }
 
 /** " (ฆ่า 45 · ตาย 23 · อันดับ 11)" when the board showed them */
@@ -712,7 +714,12 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
         const kd = withKd.length
           ? ` · ฆ่า/ตาย ${Math.round(withKd.reduce((s, r) => s + r.kills!, 0) / withKd.length)}/${Math.round(withKd.reduce((s, r) => s + r.deaths!, 0) / withKd.length)}`
           : "";
-        const line = `**${m.name}** · ${cells.join(" | ")}${sent.length ? ` · เฉลี่ย **${fmt(avg)}**${kd}` : ""}`;
+        const withStone = sent.filter((r) => typeof r.extra?.stone_damage === "number");
+        const stone =
+          type === "stone" && withStone.length
+            ? ` · ตีหิน ${fmt(Math.round(withStone.reduce((s, r) => s + (r.extra.stone_damage as number), 0) / withStone.length))}`
+            : "";
+        const line = `**${m.name}** · ${cells.join(" | ")}${sent.length ? ` · เฉลี่ย **${fmt(avg)}**${kd}${stone}` : ""}`;
         return { avg, sent: sent.length, line };
       })
       .sort((a, b) => b.avg - a.avg);
@@ -726,7 +733,9 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
   });
   // Pictures the bot couldn't count, for the leaders to fix with /warscore
   const pending = await pendingReply(store, guildId);
-  return { content: "", embeds: [...embeds, ...(pending.embeds ?? [])] };
+  // A big guild's summary doesn't fit in one message: spread the embeds over follow-up messages
+  const [first, ...rest] = packEmbeds([...embeds, ...(pending.embeds ?? [])]);
+  return { content: "", embeds: first, more: rest.map((e) => ({ content: "", embeds: e })) };
 }
 
 /** The leaders' private channel: /warsummary works only there. */

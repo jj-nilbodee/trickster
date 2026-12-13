@@ -2,6 +2,8 @@ import { describe as group, expect, it } from "vitest";
 import { handleInteraction, type Deps } from "../src/commands.js";
 import type { DiscordMessage } from "../src/discord.js";
 import type { Member, Store } from "../src/db.js";
+import { signSession, siteKey } from "../src/site.js";
+import { parseViewers, warWebSummary } from "../src/warweb.js";
 import {
   RateLimited,
   effectiveScores,
@@ -219,7 +221,7 @@ group("sweep", () => {
     expect(scores.rows).toHaveLength(1);
   });
 
-  it("sends unsure readings, wrong names and non-members aside, and catches repeats", async () => {
+  it("sends unsure readings and non-members aside, counts other names for the poster, and catches repeats", async () => {
     const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
     const c = picture(msgAt(SAT_NIGHT, 3), "stranger", SAT_NIGHT);
@@ -230,7 +232,8 @@ group("sweep", () => {
     });
     await runScoreSweep(deps);
     const status = Object.fromEntries(scores.rows.map((r) => [r.message_id, r.status]));
-    expect(status).toEqual({ [a.id]: "review", [b.id]: "review", [c.id]: "rejected", [dup.id]: "duplicate" });
+    // A different name in the picture still counts for the poster's registered name
+    expect(status).toEqual({ [a.id]: "review", [b.id]: "counted", [c.id]: "rejected", [dup.id]: "duplicate" });
     expect(scores.rows.find((r) => r.message_id === b.id)!.note).toContain("ไม่ตรง");
     expect(d.reactions).toEqual([]);
   });
@@ -396,11 +399,89 @@ group("rankings and performance", () => {
     expect(replies[1].embeds[2].title).toContain("รอตรวจ (1)");
   });
 
+  it("/warsummary spreads a big guild over follow-up messages (Discord allows 6000 characters per message)", async () => {
+    const many = Array.from({ length: 60 }, (_, n) => ({ user_id: `m${n}`, name: `Member${String(n).padStart(2, "0")}LongName` }));
+    const scores = new MemoryScores();
+    scores.rows = many.flatMap((m, n) => [
+      row({ message_id: `c${n}`, user_id: m.user_id, war_date: "2026-12-12", score: 4000 + n, kills: 40, deaths: 20 }),
+      row({ message_id: `s${n}`, user_id: m.user_id, war_type: "stone", war_date: "2026-12-13", score: 9000 + n, kills: 30, deaths: 10 }),
+    ]);
+    scores.rows.push(row({ message_id: "r1", user_id: "m1", status: "review", note: "ไม่แน่ใจตัวเลข" }));
+    const big: Member[] = many.map((m) => ({ guild_id: "g1", user_id: m.user_id, name: m.name, char_id: "dragon", job: "", level: 150, build: "" }));
+    const store = { get: async (_g: string, u: string) => big.find((m) => m.user_id === u) ?? null, search: async () => big } as unknown as Store;
+    const replies: any[] = [];
+    const follow: any[] = [];
+    const deps: Deps = {
+      store,
+      discord: {
+        editReply: async (_a: string, _t: string, m: object) => void replies.push(m),
+        followUp: async (_a: string, _t: string, m: object) => void follow.push(m),
+        memberIdsWithRole: async () => new Set(many.map((m) => m.user_id)),
+      } as any,
+      scores,
+      now: () => new Date("2026-12-13T15:00:00Z"),
+    };
+    const h = await handleInteraction(
+      { type: 2, token: "t", application_id: "a", guild_id: "g1", channel_id: "1581691355388842237", member: { user: { id: "m1" }, roles: [] }, data: { name: "warsummary" } },
+      deps,
+    );
+    await h.after?.();
+    const all = [replies[0], ...follow];
+    expect(all.length).toBeGreaterThan(1);
+    for (const m of all) {
+      const size = m.embeds.reduce((s: number, e: any) => s + (e.title?.length ?? 0) + (e.description?.length ?? 0) + (e.footer?.text?.length ?? 0), 0);
+      expect(size).toBeLessThanOrEqual(6000);
+      expect(m.flags ?? 0).toBe(0); // everyone in the leaders' channel sees every part
+    }
+    const titles = all.flatMap((m) => m.embeds.map((e: any) => e.title));
+    expect(titles.join(" ")).toMatch(/ตีปราสาท[\s\S]*พิทักษ์หิน[\s\S]*รอตรวจ \(1\)/);
+  });
+
   it("lets an admin fix a score by hand", async () => {
     const scores = new MemoryScores();
     scores.rows = [row({ message_id: "123456789012345678", status: "review", war_type: null, war_date: null, score: null })];
     const r = await fixScoreAction(scores, { message: "https://discord.com/channels/1/2/123456789012345678", score: 777 });
     expect(r.content).toContain("777");
     expect(scores.rows[0]).toMatchObject({ status: "counted", score: 777, war_type: "castle", war_date: "2026-12-12" });
+  });
+});
+
+group("war score web page", () => {
+  const key = siteKey("bot-token");
+  const LEADER = "111111111111111111";
+  const OTHER = "222222222222222222";
+
+  it("reads the allowed Discord ids", () => {
+    expect([...parseViewers("111111111111111111, 222222222222222222\n333333333333333333 bad")]).toEqual([LEADER, OTHER, "333333333333333333"]);
+    expect(parseViewers(null).size).toBe(0);
+  });
+
+  it("gives the allowed users every member's wars, and refuses everyone else", async () => {
+    const scores = new MemoryScores();
+    scores.chans = [{ guild_id: "g1", channel_id: "ch", last_message_id: null, delete_read: true }];
+    scores.rows = [
+      row({ message_id: "1", user_id: "u1", war_type: "stone", war_date: "2026-12-13", score: 9000, kills: 30, deaths: 10, extra: { stone_damage: 40, stones_broken: 0 } }),
+      row({ message_id: "2", user_id: "u1", war_type: "stone", war_date: "2026-12-06", score: 7000, kills: 20, deaths: 20, extra: { stone_damage: 20 } }),
+      row({ message_id: "3", user_id: "u2", war_type: "stone", war_date: "2026-12-13", score: 12000 }),
+      row({ message_id: "4", user_id: "u2", status: "review", note: "ไม่แน่ใจตัวเลข" }),
+    ];
+    const w = {
+      deps: { store: memberStore, discord: { memberIdsWithRole: async () => new Set(["u1", "u2"]) } as any, leaves: { list: async () => [{ guild_id: "g1", user_id: "u2", war_date: "2026-12-06", reason: "" }] } as any },
+      viewers: async () => new Set([LEADER]),
+      scores,
+      key,
+      now: () => new Date("2026-12-13T15:00:00Z"),
+    };
+    await expect(warWebSummary(w, null)).rejects.toMatchObject({ status: 401 });
+    await expect(warWebSummary(w, "Bearer " + signSession(key, OTHER))).rejects.toMatchObject({ status: 403 });
+    const s = await warWebSummary(w, "Bearer " + signSession(key, LEADER), 4);
+    expect(s.types.stone.dates).toEqual(["2026-12-13", "2026-12-06", "2026-11-29", "2026-11-22"]);
+    expect(s.types.stone.members.map((m) => [m.name, m.avg])).toEqual([["Sppo", 12000], ["Mingo", 8000]]);
+    expect(s.types.stone.members[1].wars[0]).toMatchObject({ score: 9000, kills: 30, deaths: 10, stone: 40 });
+    expect(s.types.stone.members[1]).toMatchObject({ kills: 25, deaths: 15, stone: 30 });
+    expect(s.types.stone.members[0].wars[1]).toMatchObject({ score: null, leave: true });
+    expect(s.types.stone.sentLast).toBe(2);
+    expect(s.types.castle.members.every((m) => m.sent === 0)).toBe(true);
+    expect(s.pending).toEqual([expect.objectContaining({ name: "Sppo", note: "ไม่แน่ใจตัวเลข", link: "https://discord.com/channels/g1/ch/4" })]);
   });
 });

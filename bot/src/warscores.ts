@@ -1,5 +1,5 @@
 // War scores (คะแนนวอร์): members post a screenshot of their war score in one channel.
-// Supabase pg_cron calls api/warscore-cron every 5 minutes; the bot reads new pictures with Gemini,
+// Supabase pg_cron calls api/warscore-cron every 2 minutes; the bot reads new pictures with Gemini,
 // files each score under that weekend's war (Saturday = ตีปราสาท, Sunday = พิทักษ์หิน) and reacts
 // under the message so the poster knows how it went. A button panel shows rankings and each member's history.
 import { createHash } from "node:crypto";
@@ -580,7 +580,7 @@ export function scorePanelMessage() {
         color: 0xc0392b,
         description: [
           "แปะรูปหน้าคะแนนวอร์ในช่องนี้ได้เลย ไม่ต้องพิมพ์อะไร",
-          "บอทจะอ่านรูปทุก 5 นาที รูปที่บันทึกแล้วจะถูกลบ ดูคะแนนตัวเองได้ที่ปุ่ม 👤 (เห็นคนเดียว)",
+          "บอทจะอ่านรูปทุก 2 นาที รูปที่บันทึกแล้วจะถูกลบ ดูคะแนนตัวเองได้ที่ปุ่ม 👤 (เห็นคนเดียว)",
           `${REACT.counted} บันทึกแล้ว · ${REACT.review} รอแอดมินตรวจ · ${REACT.duplicate} รูปซ้ำ · ${REACT.rejected} ไม่นับ`,
           "",
           `🏰 วันเสาร์ = ${WAR_NAME.castle} · 🪨 วันอาทิตย์ = ${WAR_NAME.stone}`,
@@ -787,7 +787,7 @@ export async function fixScoreAction(
   if (!messageId) return { content: "ใส่ลิงก์ข้อความหรือ id ข้อความที่มีรูป" };
   const idx = Math.max(0, (input.picture ?? 1) - 1);
   const row = await store.get(messageId, idx);
-  if (!row) return { content: "ไม่เจอรูปนี้ในระบบ (บอทอาจยังไม่ได้อ่าน รอสัก 5 นาที)" };
+  if (!row) return { content: "ไม่เจอรูปนี้ในระบบ (บอทอาจยังไม่ได้อ่าน รอสัก 2 นาที)" };
   if (input.remove) {
     await store.setStatus(messageId, "cancelled", "แอดมินยกเลิก", idx);
     return { content: `ยกเลิกคะแนนของ <@${row.user_id}> แล้ว` };

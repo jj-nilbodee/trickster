@@ -16,7 +16,7 @@ import {
 } from "./actions.js";
 import { handlePanel, panelMessage } from "./panel.js";
 import { handleLeave, leavePanelMessage } from "./leave.js";
-import { SUMMARY_CHANNEL_ID, fixScoreAction, handleScores, leaderSummaryReply, scorePanelMessage, snowflakeAt, type WarType } from "./warscores.js";
+import { SUMMARY_CHANNEL_ID, fixScoreAction, handleScores, leaderSummaryReply, snowflakeAt, type WarType } from "./warscores.js";
 
 export { applyRoleAndNick, describe, type Deps, type Handled } from "./actions.js";
 
@@ -213,7 +213,7 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
       return deferred(i, d, async () => {
         if (type === "scores") {
           if (!d.scores) return { content: "ระบบคะแนนวอร์ยังไม่พร้อมใช้งาน (ต้องรัน SQL ส่วน war_scores ก่อน)" };
-          await d.discord.createMessage(channelId, scorePanelMessage());
+          // No panel message: the bot just reads the channel quietly
           // Read pictures already posted in the last `days` days too
           const days = opt<number>("days") ?? 7;
           const del = opt<boolean>("delete") ?? true;
@@ -221,8 +221,8 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
           await d.scores.setChannel(guildId, channelId, snowflakeAt(new Date(now.getTime() - days * 86400_000)), del);
           return {
             content:
-              `ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปในช่องนี้ทุก 5 นาที${days ? ` รวมรูปที่โพสต์ไปแล้วย้อนหลัง ${days} วัน (ครั้งละ 8 รูป)` : ""}` +
-              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ (บอทไม่โพสต์คะแนนในช่อง) บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้" : "") +
+              `ตั้งช่องส่งคะแนนวอร์แล้ว ✅ (บอทไม่โพสต์อะไรในช่องนี้) บอทจะอ่านรูปในช่องนี้เงียบๆ ทุก 5 นาที${days ? ` รวมรูปที่โพสต์ไปแล้วย้อนหลัง ${days} วัน (ครั้งละ 8 รูป)` : ""}` +
+              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้ ดูคะแนนได้ที่ /warsummary ในช่องลับ" : "") +
               "\n(ย้ายช่องหรือเปลี่ยนการตั้งค่า: ใช้ /panel type:คะแนนวอร์ อีกครั้ง)",
           };
         }

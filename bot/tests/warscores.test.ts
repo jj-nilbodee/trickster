@@ -202,13 +202,13 @@ group("sweep", () => {
     return { scores, d, deps: sweepDeps(scores, d.api, readings) };
   }
 
-  it("reads new pictures, reacts, and remembers where it stopped", async () => {
+  it("reads new pictures quietly and remembers where it stopped", async () => {
     const m1 = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const { scores, d, deps } = await setup([m1], { [m1.id]: rd({ war_type: "castle", score: 12345, character_name: "Mingo", confident: true }) });
     await runScoreSweep(deps);
     expect(scores.rows).toHaveLength(1);
     expect(scores.rows[0]).toMatchObject({ status: "counted", score: 12345, war_type: "castle", war_date: "2026-12-12" });
-    expect(d.reactions).toEqual([{ id: m1.id, emoji: "✅" }]);
+    expect(d.reactions).toEqual([]); // silent
     expect(d.posted).toHaveLength(0); // nothing posted in the channel
     expect(scores.chans[0].last_message_id).toBe(m1.id);
     await runScoreSweep(deps); // nothing new
@@ -228,7 +228,7 @@ group("sweep", () => {
     const status = Object.fromEntries(scores.rows.map((r) => [r.message_id, r.status]));
     expect(status).toEqual({ [a.id]: "review", [b.id]: "review", [c.id]: "rejected", [dup.id]: "duplicate" });
     expect(scores.rows.find((r) => r.message_id === b.id)!.note).toContain("ไม่ตรง");
-    expect(d.reactions.map((r) => r.emoji)).toEqual(["❓", "❓", "🚫", "🔁"]);
+    expect(d.reactions).toEqual([]);
   });
 
   it("stops on the free tier limit and carries on next time", async () => {
@@ -258,7 +258,7 @@ group("sweep", () => {
     await runScoreSweep(deps);
     expect(d.deleted).toEqual([a.id]);
     expect(d.posted).toHaveLength(0);
-    expect(d.reactions).toEqual([{ id: b.id, emoji: "❓" }]);
+    expect(d.reactions).toEqual([]);
     await runScoreSweep(deps); // the deleted picture still counts
     expect(scores.rows.map((r) => r.status)).toEqual(["counted", "review"]);
   });
@@ -385,6 +385,11 @@ group("rankings and performance", () => {
     expect((there.response as any).data.flags).toBe(0); // everyone in the channel sees it
     await there.after?.();
     expect(replies[0].embeds[0].description).toContain("**Mingo** · 4,643");
+    expect(replies[0].embeds).toHaveLength(2); // no pictures waiting for review
+    scores.rows.push(row({ message_id: "9", user_id: "u2", status: "review", note: "ไม่แน่ใจตัวเลข" }));
+    const again = await run("1581691355388842237");
+    await again.after?.();
+    expect(replies[1].embeds[2].title).toContain("รอตรวจ (1)");
   });
 
   it("lets an admin fix a score by hand", async () => {

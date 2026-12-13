@@ -115,7 +115,7 @@ export const COMMANDS = [
         ],
       },
       { type: INTEGER, name: "days", description: "คะแนนวอร์: อ่านรูปที่โพสต์ไปแล้วย้อนหลังกี่วัน (ว่างไว้ = 7)", required: false, min_value: 0, max_value: 30 },
-      { type: BOOLEAN, name: "delete", description: "คะแนนวอร์: ลบรูปที่อ่านแล้ว เหลือบรรทัดสรุปไว้แทน (ว่างไว้ = ลบ)", required: false },
+      { type: BOOLEAN, name: "delete", description: "คะแนนวอร์: ลบรูปที่อ่านแล้ว (ว่างไว้ = ลบ)", required: false },
     ],
   },
   {
@@ -222,7 +222,7 @@ export async function handleInteraction(i: Interaction, d: Deps): Promise<Handle
           return {
             content:
               `ตั้งช่องส่งคะแนนวอร์แล้ว ✅ บอทจะอ่านรูปในช่องนี้ทุก 5 นาที${days ? ` รวมรูปที่โพสต์ไปแล้วย้อนหลัง ${days} วัน (ครั้งละ 8 รูป)` : ""}` +
-              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ เหลือบรรทัดสรุปไว้แทน บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้" : "") +
+              (del ? "\nรูปที่บันทึกแล้วจะถูกลบ (บอทไม่โพสต์คะแนนในช่อง) บอทต้องมีสิทธิ์ Manage Messages ในช่องนี้" : "") +
               "\n(ย้ายช่องหรือเปลี่ยนการตั้งค่า: ใช้ /panel type:คะแนนวอร์ อีกครั้ง)",
           };
         }

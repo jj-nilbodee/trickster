@@ -209,7 +209,7 @@ group("sweep", () => {
     expect(scores.rows).toHaveLength(1);
     expect(scores.rows[0]).toMatchObject({ status: "counted", score: 12345, war_type: "castle", war_date: "2026-12-12" });
     expect(d.reactions).toEqual([{ id: m1.id, emoji: "✅" }]);
-    expect(d.posted[0].content).toContain("12,345");
+    expect(d.posted).toHaveLength(0); // nothing posted in the channel
     expect(scores.chans[0].last_message_id).toBe(m1.id);
     await runScoreSweep(deps); // nothing new
     expect(scores.rows).toHaveLength(1);
@@ -247,7 +247,7 @@ group("sweep", () => {
     expect(scores.rows.map((r) => r.status)).toEqual(["counted", "counted"]);
   });
 
-  it("deletes counted pictures and leaves a summary line, but keeps ones waiting for review", async () => {
+  it("deletes counted pictures without posting anything, but keeps ones waiting for review", async () => {
     const a = picture(msgAt(SAT_NIGHT, 1), "u1", SAT_NIGHT);
     const b = picture(msgAt(SAT_NIGHT, 2), "u2", SAT_NIGHT);
     const { scores, d, deps } = await setup(
@@ -257,8 +257,7 @@ group("sweep", () => {
     );
     await runScoreSweep(deps);
     expect(d.deleted).toEqual([a.id]);
-    expect(d.posted[0].content).toBe("<@u1> ✅ บันทึก **4,643** คะแนน (ฆ่า 45 · ตาย 23) · 🏰 วอร์ตีปราสาท เสาร์ 12 ธ.ค.");
-    expect(d.posted[0].message_reference).toBeUndefined();
+    expect(d.posted).toHaveLength(0);
     expect(d.reactions).toEqual([{ id: b.id, emoji: "❓" }]);
     await runScoreSweep(deps); // the deleted picture still counts
     expect(scores.rows.map((r) => r.status)).toEqual(["counted", "review"]);

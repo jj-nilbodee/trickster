@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { CHARACTERS, STAT_EMOJI } from "./jobs.js";
-import { activeMembers, deferred, msg, type Deps, type Handled, type Interaction } from "./actions.js";
+import { activeMembers, deferred, msg, packEmbeds, type Deps, type Handled, type Interaction } from "./actions.js";
 import { EPHEMERAL, InteractionType, ResponseType, type DiscordApi, type DiscordMessage } from "./discord.js";
 import { thaiDate, thaiToday } from "./leave.js";
 import type { Store } from "./db.js";
@@ -726,7 +726,9 @@ export async function leaderSummaryReply(d: Deps, store: WarScoreStore, guildId:
   });
   // Pictures the bot couldn't count, for the leaders to fix with /warscore
   const pending = await pendingReply(store, guildId);
-  return { content: "", embeds: [...embeds, ...(pending.embeds ?? [])] };
+  // A big guild's summary doesn't fit in one message: spread the embeds over follow-up messages
+  const [first, ...rest] = packEmbeds([...embeds, ...(pending.embeds ?? [])]);
+  return { content: "", embeds: first, more: rest.map((e) => ({ content: "", embeds: e })) };
 }
 
 /** The leaders' private channel: /warsummary works only there. */

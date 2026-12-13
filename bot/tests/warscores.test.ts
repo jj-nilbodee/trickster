@@ -396,6 +396,44 @@ group("rankings and performance", () => {
     expect(replies[1].embeds[2].title).toContain("รอตรวจ (1)");
   });
 
+  it("/warsummary spreads a big guild over follow-up messages (Discord allows 6000 characters per message)", async () => {
+    const many = Array.from({ length: 60 }, (_, n) => ({ user_id: `m${n}`, name: `Member${String(n).padStart(2, "0")}LongName` }));
+    const scores = new MemoryScores();
+    scores.rows = many.flatMap((m, n) => [
+      row({ message_id: `c${n}`, user_id: m.user_id, war_date: "2026-12-12", score: 4000 + n, kills: 40, deaths: 20 }),
+      row({ message_id: `s${n}`, user_id: m.user_id, war_type: "stone", war_date: "2026-12-13", score: 9000 + n, kills: 30, deaths: 10 }),
+    ]);
+    scores.rows.push(row({ message_id: "r1", user_id: "m1", status: "review", note: "ไม่แน่ใจตัวเลข" }));
+    const big: Member[] = many.map((m) => ({ guild_id: "g1", user_id: m.user_id, name: m.name, char_id: "dragon", job: "", level: 150, build: "" }));
+    const store = { get: async (_g: string, u: string) => big.find((m) => m.user_id === u) ?? null, search: async () => big } as unknown as Store;
+    const replies: any[] = [];
+    const follow: any[] = [];
+    const deps: Deps = {
+      store,
+      discord: {
+        editReply: async (_a: string, _t: string, m: object) => void replies.push(m),
+        followUp: async (_a: string, _t: string, m: object) => void follow.push(m),
+        memberIdsWithRole: async () => new Set(many.map((m) => m.user_id)),
+      } as any,
+      scores,
+      now: () => new Date("2026-12-13T15:00:00Z"),
+    };
+    const h = await handleInteraction(
+      { type: 2, token: "t", application_id: "a", guild_id: "g1", channel_id: "1581691355388842237", member: { user: { id: "m1" }, roles: [] }, data: { name: "warsummary" } },
+      deps,
+    );
+    await h.after?.();
+    const all = [replies[0], ...follow];
+    expect(all.length).toBeGreaterThan(1);
+    for (const m of all) {
+      const size = m.embeds.reduce((s: number, e: any) => s + (e.title?.length ?? 0) + (e.description?.length ?? 0) + (e.footer?.text?.length ?? 0), 0);
+      expect(size).toBeLessThanOrEqual(6000);
+      expect(m.flags ?? 0).toBe(0); // everyone in the leaders' channel sees every part
+    }
+    const titles = all.flatMap((m) => m.embeds.map((e: any) => e.title));
+    expect(titles.join(" ")).toMatch(/ตีปราสาท[\s\S]*พิทักษ์หิน[\s\S]*รอตรวจ \(1\)/);
+  });
+
   it("lets an admin fix a score by hand", async () => {
     const scores = new MemoryScores();
     scores.rows = [row({ message_id: "123456789012345678", status: "review", war_type: null, war_date: null, score: null })];

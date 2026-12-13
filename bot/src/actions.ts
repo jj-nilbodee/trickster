@@ -76,6 +76,36 @@ export interface Reply {
   content: string;
   embeds?: object[];
   components?: object[];
+  /** Extra messages sent after the reply (Discord allows at most 6000 characters of embeds per message). */
+  more?: Reply[];
+}
+
+/** Characters Discord counts toward the 6000 limit of one message's embeds. */
+function embedSize(e: object): number {
+  const x = e as { title?: string; description?: string; footer?: { text?: string }; author?: { name?: string }; fields?: { name?: string; value?: string }[] };
+  return (
+    (x.title?.length ?? 0) + (x.description?.length ?? 0) + (x.footer?.text?.length ?? 0) + (x.author?.name?.length ?? 0) +
+    (x.fields ?? []).reduce((s, f) => s + (f.name?.length ?? 0) + (f.value?.length ?? 0), 0)
+  );
+}
+
+/** Split embeds into as few messages as fit Discord's limits (6000 characters and 10 embeds per message). */
+export function packEmbeds(embeds: object[], limit = 5900): object[][] {
+  const out: object[][] = [];
+  let cur: object[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedSize(e);
+    if (cur.length && (size + n > limit || cur.length >= 10)) {
+      out.push(cur);
+      cur = [];
+      size = 0;
+    }
+    cur.push(e);
+    size += n;
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 export const msg = (content: string, ephemeral = true) => ({
@@ -103,7 +133,17 @@ export function deferred(
       : { type: ResponseType.DEFERRED_MESSAGE, data: { flags: opts.ephemeral === false ? 0 : EPHEMERAL } },
     after: async () => {
       try {
-        await edit(await work());
+        const r = await work();
+        await edit(r);
+        for (const m of r.more ?? []) {
+          await d.discord.followUp?.(i.application_id, i.token, {
+            content: m.content,
+            embeds: m.embeds ?? [],
+            components: m.components ?? [],
+            allowed_mentions: { parse: [] },
+            flags: opts.ephemeral === false ? 0 : EPHEMERAL,
+          });
+        }
       } catch (e) {
         console.error("interaction failed", i.data?.name ?? i.data?.custom_id, e);
         await edit({ content: "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง" }).catch(() => {});

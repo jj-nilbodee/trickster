@@ -90,6 +90,8 @@ export interface DiscordApi {
   addRole(guildId: string, userId: string, roleId: string): Promise<void>;
   removeRole(guildId: string, userId: string, roleId: string): Promise<void>;
   editReply(appId: string, token: string, message: object): Promise<void>;
+  /** Another message after an interaction's reply. */
+  followUp?(appId: string, token: string, message: object): Promise<void>;
   createMessage(channelId: string, message: object): Promise<void>;
   /** Post a message with one attached file (e.g. a PNG). */
   createMessageWithFile(channelId: string, message: object, file: { name: string; type: string; data: Uint8Array }): Promise<void>;
@@ -146,6 +148,9 @@ export class DiscordRest implements DiscordApi {
   }
   async editReply(appId: string, token: string, message: object) {
     await this.call("PATCH", `/webhooks/${appId}/${token}/messages/@original`, message, undefined, false);
+  }
+  async followUp(appId: string, token: string, message: object) {
+    await this.call("POST", `/webhooks/${appId}/${token}`, message, undefined, false);
   }
   async createMessage(channelId: string, message: object) {
     await this.call("POST", `/channels/${channelId}/messages`, message);

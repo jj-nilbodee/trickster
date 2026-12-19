@@ -165,13 +165,16 @@ function render() {
       <div class="stat"><b>${got.length}/${d.memberCount}</b><span>${avgMode ? "คนที่มีคะแนนในช่วงนี้" : "คนที่มีคะแนนวอร์นี้"}</span></div>
       <div class="stat"><b>${fmt(got.length ? Math.round(total / got.length) : null)}</b><span>คะแนนเฉลี่ยต่อคน</span></div>
       ${avgMode ? "" : `<div class="stat"><b>${fmt(total)}</b><span>คะแนนรวมทั้งกิลด์</span></div>`}
-      <div class="stat"><b>${byScore[0] ? esc(byScore[0].name) : "–"}</b><span>${avgMode ? "เฉลี่ยสูงสุด" : "คะแนนสูงสุด"}${byScore[0] ? " · " + fmt(byScore[0].score) : ""}</span></div>
+      ${[["score", avgMode ? "🏆 คะแนนเฉลี่ยสูงสุด" : "🏆 คะแนนสูงสุด"], ["kills", "⚔️ ฆ่ามากสุด"], ["deaths", "💀 ตายมากสุด"], ["stone", "🪨 ตีหินมากสุด"]].map(([k, label]) => {
+        const top = got.filter((r) => r[k] !== null).sort((a, b) => b[k] - a[k])[0];
+        return `<div class="stat"><b>${top && top[k] > 0 ? esc(top.name) : "–"}</b><span>${label}${top && top[k] > 0 ? " · " + fmt(top[k]) : ""}</span></div>`;
+      }).join("")}
     </div>
     <div class="wrap"><table>
       <thead><tr><th></th>${head("name", "ชื่อ")}${head("score", avgMode ? "คะแนนเฉลี่ย" : "คะแนน")}${head("kills", "ฆ่า")}${head("deaths", "ตาย")}${head("stone", "ตีหิน")}${avgMode ? head("best", "สูงสุด") + head("sent", "มีคะแนน") : ""}</tr></thead>
       <tbody>${rows.map(line).join("") || `<tr><td colspan="${cols}" class="muted">ไม่พบชื่อนี้</td></tr>`}</tbody>
     </table></div>
-    <p class="muted" style="font-size:12px">${avgMode ? "ฆ่า ตาย ตีหิน = ค่าเฉลี่ยจากวอร์ที่มีคะแนน · " : ""}จุดเขียวบนวันที่ = มีคะแนนแล้ว · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
+    <p class="muted" style="font-size:12px">${avgMode ? "ในโหมดเฉลี่ย ทุกตัวเลข (และกล่องมากสุด) เป็นค่าเฉลี่ยต่อวอร์จากวอร์ที่มีคะแนน · " : ""}จุดเขียวบนวันที่ = มีคะแนนแล้ว · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
     <h2>❓ รอตรวจ (${d.pending.length})</h2>
     <div class="pending">${d.pending.map((p) => `<div class="item"><b>${esc(p.name)}</b> · ${p.war_type ? NAME[p.war_type] : "ไม่รู้วอร์"}${p.war_date ? " " + day(p.war_date) : ""} · ${fmt(p.score)} · ${esc(p.note)} · <a href="${esc(p.link)}" target="_blank" rel="noopener">ดูรูปใน Discord</a></div>`).join("") || '<p class="muted">ไม่มีรายการรอตรวจ 🎉</p>'}</div>
     <details class="import" id="imp"><summary>🎮 นำเข้าคะแนนจากเกม</summary>

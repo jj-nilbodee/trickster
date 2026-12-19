@@ -120,7 +120,7 @@ function render() {
   const lastAvg = lastScores.length ? Math.round(lastScores.reduce((a, b) => a + b, 0) / lastScores.length) : null;
   // Top score in each war column
   const top = t.dates.map((_, i) => Math.max(-1, ...t.members.map((x) => x.wars[i].score ?? -1)));
-  const stoneCols = state.type === "stone" || t.members.some((x) => x.stone !== null);
+  const stoneCols = true; // both wars have Totem dmg (ตีหิน)
   const val = (x, col) => (col === "name" ? x.name.toLowerCase() : ["avg", "best", "kills", "deaths", "stone"].includes(col) ? x[col] ?? -1 : col === "sent" ? x.sent : x.wars[col].score ?? (x.wars[col].leave ? -0.5 : -1));
   const rows = t.members
     .filter((x) => !q || x.name.toLowerCase().includes(q))

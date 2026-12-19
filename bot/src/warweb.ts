@@ -162,7 +162,8 @@ const normName = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
 
 function gameDate(d: unknown): string | null {
-  const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(d ?? ""));
+  // Stone war dates come as 1YYYYMMDD: keep the last 8 digits
+  const m = /^\d?(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(d ?? ""));
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
 
@@ -203,13 +204,24 @@ export async function importGameScores(w: WebDeps, authHeader: string | null, bo
   for (const war of input.wars) {
     const date = gameDate(war?.date);
     if (!date || (war.type !== "castle" && war.type !== "stone") || !Array.isArray(war.rows)) throw new WebError(400, "ข้อมูลวอร์ไม่ครบ (ประเภทหรือวันที่)");
-    const rows = war.rows.filter((r) => r && typeof r.name === "string" && r.name && (!input.guild || r.guild === input.guild));
+    const named = war.rows.filter((r) => r && typeof r.name === "string" && r.name);
+    // Without the guild name, take the guild whose players match the most member names exactly
+    let guild = input.guild;
+    if (!guild) {
+      const known = new Set(members.map((m) => normName(m.name)));
+      const hits = new Map<string, number>();
+      for (const r of named) if (r.guild && known.has(normName(r.name))) hits.set(r.guild, (hits.get(r.guild) ?? 0) + 1);
+      guild = [...hits].sort((a, b) => b[1] - a[1])[0]?.[0];
+    }
+    const rows = named.filter((r) => !guild || !r.guild || r.guild === guild);
     const match = matchGameNames(rows.map((r) => r.name), members);
     const save: WarScore[] = [];
     for (const r of rows) {
       const uid = match.get(r.name);
       if (!uid) continue;
-      const stone = num(r.stone), captures = num(r.captures);
+      const kills = num(r.kills), stone = num(r.stone), captures = num(r.captures);
+      // The game window's Points: kills x 100 + floor(Totem dmg x 10 / 3) + captures x 1000
+      const score = kills === null ? num(r.score) : kills * 100 + Math.floor(((stone ?? 0) * 10) / 3) + (captures ?? 0) * 1000;
       const extra: Record<string, number> = {};
       if (stone !== null) extra.stone_damage = stone;
       if (captures) extra.captures = captures;
@@ -223,9 +235,9 @@ export async function importGameScores(w: WebDeps, authHeader: string | null, bo
         image_hash: "",
         war_type: war.type,
         war_date: date,
-        score: num(r.score),
+        score,
         rank: null,
-        kills: num(r.kills),
+        kills,
         deaths: num(r.deaths),
         extra,
         status: "counted",

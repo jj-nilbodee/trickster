@@ -2,7 +2,8 @@
 // then open the guild war window > history and click each date you want (castle and stone). Press F9 to finish.
 // It copies JSON for the "นำเข้าคะแนนจากเกม" box on https://upper-trickster.vercel.app/warscores
 // Fields per player: 967 Totem dmg, 1135 deaths, 1194 kills, 2955 captures, 3170 guild, 3351 name (checked against the 19/12 window).
-// Points are not sent by the game; the window shows kills x 100 + floor(Totem dmg x 10 / 3).
+// Points are not sent by the game; the window shows kills x 100 + floor(Totem dmg x 10 / 3) + captures x 1000.
+// Stone war dates come as 1YYYYMMDD.
 // It never sends or clicks anything.
 (async () => {
   const subtle = crypto.subtle, od = subtle.decrypt, oe = subtle.encrypt, td = new TextDecoder();
@@ -17,8 +18,8 @@
   let wantDate = 'latest';
   subtle.encrypt = async function (a, k, d) { try { for (const p of split(view(d))) { const o = decAny(p); if (o && o[2591] === 'history') wantDate = o[401] || 'latest'; } } catch (e) {} return oe.call(subtle, a, k, d); };
   subtle.decrypt = async function (a, k, d) { const r = await od.call(subtle, a, k, d); try { for (const p of split(new Uint8Array(r))) { if (p.length < 300) continue; const o = decAny(p); if (!o) continue; if (o[2961]) guild = o[2961]; const list = findList(o); if (!list) continue;
-    const date = String(o[401] || wantDate), type = o[2506] === 'stone' ? 'stone' : 'castle', key = type + date;
-    const rows = list.map(x => { const k = x[1194] || 0, t = x[967] || 0; return { name: x[3351], guild: x[3170], kills: k, deaths: x[1135] || 0, stone: t, captures: x[2955] || 0, score: k * 100 + Math.floor(t * 10 / 3) }; });
+    const date = String(o[401] || wantDate).slice(-8), type = o[2506] === 'stone' ? 'stone' : 'castle', key = type + date;
+    const rows = list.map(x => { const k = x[1194] || 0, t = x[967] || 0; return { name: x[3351], guild: x[3170], kills: k, deaths: x[1135] || 0, stone: t, captures: x[2955] || 0, score: k * 100 + Math.floor(t * 10 / 3) + (x[2955] || 0) * 1000 }; });
     const i = wars.findIndex(w => w.type + w.date === key); if (i >= 0) wars[i].rows = rows; else wars.push({ type, date, rows });
     console.log('[war-scores] ได้ ' + (type === 'stone' ? 'วอร์หิน' : 'วอร์ปราสาท') + ' ' + date + ': ' + list.length + ' คน'); } } catch (e) {} return r; };
   console.log('%c[war-scores] เปิดหน้าต่างวอร์ > history แล้วกดทีละวันที่ เสร็จแล้วกด F9', 'color:#fc6;font-size:13px');

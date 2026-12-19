@@ -513,7 +513,7 @@ group("war score web page", () => {
     const body = (score: number) => ({
       guild: "UpP€l2",
       wars: [{ type: "castle", date: "20261219", rows: [
-        { name: "Mingo", guild: "UpP€l2", kills: 14, deaths: 47, stone: 40, score },
+        { name: "Mingo", guild: "UpP€l2", kills: score, deaths: 47, stone: 40, score: 0 },
         { name: "Sppo", guild: "Other", kills: 1, deaths: 1, stone: 1, score: 1 },
         { name: "Nobody", guild: "UpP€l2", kills: 0, deaths: 0, stone: 0, score: 0 },
       ] }],
@@ -523,7 +523,16 @@ group("war score web page", () => {
     expect(r).toEqual({ saved: 1, wars: [{ type: "castle", date: "2026-12-19", saved: 1, unmatched: ["Nobody"] }] });
     await importGameScores(w, auth, body(600));
     expect(scores.rows).toHaveLength(1);
-    expect(scores.rows[0]).toMatchObject({ user_id: "u1", war_type: "castle", war_date: "2026-12-19", score: 600, kills: 14, deaths: 47, extra: { stone_damage: 40 }, status: "counted" });
+    expect(scores.rows[0]).toMatchObject({ user_id: "u1", war_type: "castle", war_date: "2026-12-19", score: 60133, kills: 600, deaths: 47, extra: { stone_damage: 40 }, status: "counted" });
     await expect(importGameScores(w, auth, { wars: [] })).rejects.toMatchObject({ status: 400 });
+    // Stone war dates come as 1YYYYMMDD; points are worked out from kills, Totem dmg and captures
+    const s = await importGameScores(w, auth, { wars: [{ type: "stone", date: "120261213", rows: [{ name: "Mingo", kills: 89, deaths: 16, stone: 72, captures: 1, score: 1 }] }] });
+    expect(s.wars[0].date).toBe("2026-12-13");
+    // No guild given: the guild with the most known names is ours, other guilds' players are left out
+    const g = await importGameScores(w, auth, { guild: "", wars: [{ type: "castle", date: "20261212", rows: [
+      { name: "Mingo", guild: "UpP€l2", kills: 1 }, { name: "Sppo", guild: "Other", kills: 1 }, { name: "Sppo", guild: "UpP€l2", kills: 2 },
+    ] }] });
+    expect(g.wars[0]).toMatchObject({ saved: 2, unmatched: [] });
+    expect(scores.rows.find((r) => r.war_type === "stone")).toMatchObject({ score: 10140, extra: { stone_damage: 72, captures: 1 } });
   });
 });

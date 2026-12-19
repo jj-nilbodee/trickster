@@ -62,6 +62,9 @@ td.avg { font-weight: 700; }
 .muted { color: var(--muted); }
 .center { text-align: center; padding: 40px 16px; }
 .err { color: var(--danger); }
+details.import { margin-top: 26px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+details.import summary { cursor: pointer; font-weight: 600; }
+details.import textarea { width: 100%; min-height: 110px; margin: 8px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 8px; font: 12px/1.4 ui-monospace, monospace; }
 </style>
 </head>
 <body>
@@ -117,7 +120,7 @@ function render() {
   const lastAvg = lastScores.length ? Math.round(lastScores.reduce((a, b) => a + b, 0) / lastScores.length) : null;
   // Top score in each war column
   const top = t.dates.map((_, i) => Math.max(-1, ...t.members.map((x) => x.wars[i].score ?? -1)));
-  const stoneCols = state.type === "stone";
+  const stoneCols = state.type === "stone" || t.members.some((x) => x.stone !== null);
   const val = (x, col) => (col === "name" ? x.name.toLowerCase() : ["avg", "best", "kills", "deaths", "stone"].includes(col) ? x[col] ?? -1 : col === "sent" ? x.sent : x.wars[col].score ?? (x.wars[col].leave ? -0.5 : -1));
   const rows = t.members
     .filter((x) => !q || x.name.toLowerCase().includes(q))
@@ -147,6 +150,11 @@ function render() {
     <p class="muted" style="font-size:12px">ฆ่า ตาย ตีหิน = ค่าเฉลี่ยจากวอร์ที่ส่ง · ตัวเลขเล็กใต้คะแนน = ฆ่า/ตาย${stoneCols ? " · ตีหิน" : ""} · สีเขียว = สูงสุดของวอร์นั้น · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
     <h2>❓ รอตรวจ (${d.pending.length})</h2>
     <div class="pending">${d.pending.map((p) => `<div class="item"><b>${esc(p.name)}</b> · ${p.war_type ? NAME[p.war_type] : "ไม่รู้วอร์"}${p.war_date ? " " + day(p.war_date) : ""} · ${fmt(p.score)} · ${esc(p.note)} · <a href="${esc(p.link)}" target="_blank" rel="noopener">ดูรูปใน Discord</a></div>`).join("") || '<p class="muted">ไม่มีรายการรอตรวจ 🎉</p>'}</div>
+    <details class="import" id="imp"><summary>🎮 นำเข้าคะแนนจากเกม</summary>
+      <p class="muted" style="font-size:13px">วางสคริปต์ <a href="/war-scores-read.js" target="_blank">war-scores-read.js</a> ใน Console ของแท็บเกม เปิดหน้าต่างวอร์ แล้วกดวันที่ในประวัติ กด F9 สคริปต์จะคัดลอกข้อมูลให้ แล้วนำมาวางที่นี่ คะแนนจากเกมจะแทนคะแนนจากรูปของวอร์นั้น</p>
+      <textarea id="impText" placeholder='{"guild":"UpP€l2","wars":[...]}'></textarea>
+      <button class="primary" id="impBtn">บันทึกคะแนน</button> <span id="impMsg" class="muted"></span>
+    </details>
     <p class="muted" style="font-size:12px">แก้รูปที่รอตรวจได้ด้วยคำสั่ง <code>/warscore</code> ใน Discord · อัปเดต ${day(d.today)}</p>`;
 
   app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { state.type = b.dataset.type; render(); }));
@@ -156,8 +164,27 @@ function render() {
     render();
   }));
   document.getElementById("wars").onchange = (e) => { state.wars = Number(e.target.value); localStorage.setItem("ws-wars", state.wars); load(); };
+  document.getElementById("impBtn").onclick = importGame;
   const qi = document.getElementById("q");
   qi.oninput = (e) => { state.q = e.target.value; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+}
+async function importGame() {
+  const msg = document.getElementById("impMsg"), btn = document.getElementById("impBtn");
+  let body;
+  try { body = JSON.parse(document.getElementById("impText").value); } catch { msg.innerHTML = '<span class="err">ข้อความนี้ไม่ใช่ข้อมูลจากสคริปต์</span>'; return; }
+  btn.disabled = true; msg.textContent = "กำลังบันทึก…";
+  try {
+    const res = await fetch("/api/warscores", { method: "POST", headers: { Authorization: "Bearer " + localStorage.getItem(TOKEN), "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) { msg.innerHTML = `<span class="err">${esc(r.error || "บันทึกไม่สำเร็จ")}</span>`; return; }
+    const lines = r.wars.map((x) => `${NAME[x.type]} ${day(x.date)}: บันทึก ${x.saved} คน${x.unmatched.length ? ` · ไม่เจอชื่อในบอท: ${x.unmatched.join(", ")}` : ""}`);
+    alertBox(lines);
+  } catch { msg.innerHTML = '<span class="err">เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง</span>'; }
+  finally { btn.disabled = false; }
+}
+function alertBox(lines) {
+  state.importNote = lines;
+  load().then(() => { const d = document.getElementById("imp"); if (d) { d.open = true; document.getElementById("impMsg").innerHTML = state.importNote.map(esc).join("<br>"); } });
 }
 load();
 </script>

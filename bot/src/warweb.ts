@@ -4,7 +4,7 @@
 import { activeMembers, type Deps } from "./actions.js";
 import { thaiToday } from "./leave.js";
 import { verifySession } from "./site.js";
-import { effectiveScores, pastWarDates, type WarScoreStore, type WarType } from "./warscores.js";
+import { effectiveScores, pastWarDates, type WarScore, type WarScoreStore, type WarType } from "./warscores.js";
 
 export class WebError extends Error {
   constructor(
@@ -127,4 +127,115 @@ export async function warWebSummary(w: WebDeps, authHeader: string | null, wars 
 /** "id1, id2 id3" → a set of Discord user ids. */
 export function parseViewers(value: string | null | undefined): Set<string> {
   return new Set((value ?? "").split(/[\s,]+/).filter((x) => /^\d{5,25}$/.test(x)));
+}
+
+// ---- Scores read straight from the game (warscores/war-scores-read.js in the project files) ----
+// The leader opens the war history in PlayTrickster with that console script running, pastes its JSON
+// into the page, and the page posts it here. Each player row is matched to a registered member by name.
+
+export interface GameRow {
+  name: string;
+  guild?: string;
+  kills?: number | null;
+  deaths?: number | null;
+  /** Totem dmg (ตีหิน) */
+  stone?: number | null;
+  captures?: number | null;
+  score?: number | null;
+}
+export interface GameWar {
+  type: WarType;
+  date: string; // YYYY-MM-DD or YYYYMMDD
+  rows: GameRow[];
+}
+export interface GameImport {
+  /** Our guild's in-game name; rows of other guilds are left out. */
+  guild?: string;
+  wars: GameWar[];
+}
+export interface GameImportResult {
+  saved: number;
+  wars: { type: WarType; date: string; saved: number; unmatched: string[] }[];
+}
+
+const normName = (s: string) => s.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : null);
+
+function gameDate(d: unknown): string | null {
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(d ?? ""));
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+
+/** Matches game names to members: same name first, then one name starting with the other (ExMaChiNa → ExMaChiNaDraGon). */
+export function matchGameNames(names: string[], members: { user_id: string; name: string }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const taken = new Set<string>();
+  const byName = new Map(members.map((m) => [normName(m.name), m.user_id]));
+  for (const n of names) {
+    const id = byName.get(normName(n));
+    if (id && !taken.has(id)) { out.set(n, id); taken.add(id); }
+  }
+  for (const n of names) {
+    if (out.has(n)) continue;
+    const g = normName(n);
+    const hits = members.filter((m) => {
+      const r = normName(m.name);
+      return !taken.has(m.user_id) && r.length >= 3 && (g.startsWith(r) || r.startsWith(g));
+    });
+    if (hits.length === 1) { out.set(n, hits[0].user_id); taken.add(hits[0].user_id); }
+  }
+  return out;
+}
+
+/** POST /api/warscores: save scores read from the game. Same viewers as the page. */
+export async function importGameScores(w: WebDeps, authHeader: string | null, body: unknown): Promise<GameImportResult> {
+  const userId = verifySession(w.key, authHeader?.replace(/^Bearer\s+/i, ""));
+  if (!userId) throw new WebError(401, "กรุณาเข้าสู่ระบบด้วย Discord");
+  if (!(await w.viewers()).has(userId)) throw new WebError(403, "บัญชี Discord นี้ยังไม่มีสิทธิ์ดูหน้านี้ ขอให้หัวหน้ากิลด์เพิ่มให้");
+  const guildId = (await w.scores.channels())[0]?.guild_id;
+  if (!guildId) throw new WebError(500, "ยังไม่ได้ตั้งช่องส่งคะแนนวอร์");
+  const input = body as GameImport;
+  if (!input || !Array.isArray(input.wars) || !input.wars.length) throw new WebError(400, "ไม่พบข้อมูลวอร์ในข้อความที่วาง");
+
+  const members = await activeMembers(w.deps, guildId);
+  const now = (w.now ? w.now() : new Date()).toISOString();
+  const result: GameImportResult = { saved: 0, wars: [] };
+  for (const war of input.wars) {
+    const date = gameDate(war?.date);
+    if (!date || (war.type !== "castle" && war.type !== "stone") || !Array.isArray(war.rows)) throw new WebError(400, "ข้อมูลวอร์ไม่ครบ (ประเภทหรือวันที่)");
+    const rows = war.rows.filter((r) => r && typeof r.name === "string" && r.name && (!input.guild || r.guild === input.guild));
+    const match = matchGameNames(rows.map((r) => r.name), members);
+    const save: WarScore[] = [];
+    for (const r of rows) {
+      const uid = match.get(r.name);
+      if (!uid) continue;
+      const stone = num(r.stone), captures = num(r.captures);
+      const extra: Record<string, number> = {};
+      if (stone !== null) extra.stone_damage = stone;
+      if (captures) extra.captures = captures;
+      save.push({
+        guild_id: guildId,
+        channel_id: "game",
+        message_id: `game-${war.type}-${date}-${uid}`,
+        idx: 0,
+        user_id: uid,
+        image_url: "",
+        image_hash: "",
+        war_type: war.type,
+        war_date: date,
+        score: num(r.score),
+        rank: null,
+        kills: num(r.kills),
+        deaths: num(r.deaths),
+        extra,
+        status: "counted",
+        note: `จากเกม (${r.name})`,
+        posted_at: now,
+      });
+    }
+    await w.scores.save(save);
+    result.saved += save.length;
+    result.wars.push({ type: war.type, date, saved: save.length, unmatched: rows.filter((r) => !match.has(r.name)).map((r) => r.name) });
+  }
+  return result;
 }

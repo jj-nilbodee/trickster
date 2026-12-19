@@ -3,7 +3,7 @@ import { handleInteraction, type Deps } from "../src/commands.js";
 import type { DiscordMessage } from "../src/discord.js";
 import type { Member, Store } from "../src/db.js";
 import { signSession, siteKey } from "../src/site.js";
-import { parseViewers, warWebSummary } from "../src/warweb.js";
+import { importGameScores, matchGameNames, parseViewers, warWebSummary } from "../src/warweb.js";
 import {
   RateLimited,
   effectiveScores,
@@ -43,6 +43,13 @@ class MemoryScores implements WarScoreStore {
   }
   async insert(rows: WarScore[]) {
     this.rows.push(...rows.map((r) => ({ ...r })));
+  }
+  async save(rows: WarScore[]) {
+    for (const r of rows) {
+      const i = this.rows.findIndex((x) => x.message_id === r.message_id && x.idx === r.idx);
+      if (i >= 0) this.rows[i] = { ...r };
+      else this.rows.push({ ...r });
+    }
   }
   async live(ids: string[]) {
     return this.rows.filter((r) => ids.includes(r.message_id) && (r.status === "counted" || r.status === "review"));
@@ -483,5 +490,40 @@ group("war score web page", () => {
     expect(s.types.stone.sentLast).toBe(2);
     expect(s.types.castle.members.every((m) => m.sent === 0)).toBe(true);
     expect(s.pending).toEqual([expect.objectContaining({ name: "Sppo", note: "ไม่แน่ใจตัวเลข", link: "https://discord.com/channels/g1/ch/4" })]);
+  });
+  it("matches game names to members, exact names first", () => {
+    const m = matchGameNames(["ExMaChiNaDraGon", "mingo", "Stranger"], [
+      { user_id: "u1", name: "Mingo" },
+      { user_id: "u3", name: "ExMaChiNa" },
+    ]);
+    expect([...m]).toEqual([["mingo", "u1"], ["ExMaChiNaDraGon", "u3"]]);
+  });
+
+  it("saves scores read from the game for our guild, and replaces them on a second import", async () => {
+    const scores = new MemoryScores();
+    scores.chans = [{ guild_id: "g1", channel_id: "ch", last_message_id: null, delete_read: true }];
+    const w = {
+      deps: { store: memberStore, discord: { memberIdsWithRole: async () => new Set(["u1", "u2"]) } as any },
+      viewers: async () => new Set([LEADER]),
+      scores,
+      key,
+      now: () => new Date("2026-12-19T15:00:00Z"),
+    };
+    const auth = "Bearer " + signSession(key, LEADER);
+    const body = (score: number) => ({
+      guild: "UpP€l2",
+      wars: [{ type: "castle", date: "20261219", rows: [
+        { name: "Mingo", guild: "UpP€l2", kills: 14, deaths: 47, stone: 40, score },
+        { name: "Sppo", guild: "Other", kills: 1, deaths: 1, stone: 1, score: 1 },
+        { name: "Nobody", guild: "UpP€l2", kills: 0, deaths: 0, stone: 0, score: 0 },
+      ] }],
+    });
+    await expect(importGameScores(w, "Bearer " + signSession(key, OTHER), body(1))).rejects.toMatchObject({ status: 403 });
+    const r = await importGameScores(w, auth, body(500));
+    expect(r).toEqual({ saved: 1, wars: [{ type: "castle", date: "2026-12-19", saved: 1, unmatched: ["Nobody"] }] });
+    await importGameScores(w, auth, body(600));
+    expect(scores.rows).toHaveLength(1);
+    expect(scores.rows[0]).toMatchObject({ user_id: "u1", war_type: "castle", war_date: "2026-12-19", score: 600, kills: 14, deaths: 47, extra: { stone_damage: 40 }, status: "counted" });
+    await expect(importGameScores(w, auth, { wars: [] })).rejects.toMatchObject({ status: 400 });
   });
 });

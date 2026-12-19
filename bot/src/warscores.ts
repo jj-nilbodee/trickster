@@ -58,6 +58,8 @@ export interface WarScoreStore {
   processed(messageIds: string[]): Promise<Set<string>>;
   hashSeen(guildId: string, hash: string): Promise<boolean>;
   insert(rows: WarScore[]): Promise<void>;
+  /** Insert, or overwrite rows with the same message id and idx (scores read from the game). */
+  save(rows: WarScore[]): Promise<void>;
   /** Rows of these messages that still count or wait for review. */
   live(messageIds: string[]): Promise<WarScore[]>;
   /** Live rows posted after this message id (snowflake), for spotting deleted messages and ❌. */
@@ -112,6 +114,11 @@ export class SupabaseWarScoreStore implements WarScoreStore {
   async insert(rows: WarScore[]) {
     if (!rows.length) return;
     const { error } = await this.sb.from("war_scores").upsert(rows, { onConflict: "message_id,idx", ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  async save(rows: WarScore[]) {
+    if (!rows.length) return;
+    const { error } = await this.sb.from("war_scores").upsert(rows, { onConflict: "message_id,idx" });
     if (error) throw error;
   }
   async live(messageIds: string[]) {

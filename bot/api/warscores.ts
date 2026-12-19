@@ -5,7 +5,7 @@ import { DiscordRest } from "../src/discord.js";
 import { SupabaseLeaveStore } from "../src/leave.js";
 import { siteKey } from "../src/site.js";
 import { SupabaseWarScoreStore } from "../src/warscores.js";
-import { WebError, parseViewers, warWebSummary, type WebDeps } from "../src/warweb.js";
+import { WebError, importGameScores, parseViewers, warWebSummary, type WebDeps } from "../src/warweb.js";
 
 function env(name: string): string {
   const v = process.env[name];
@@ -45,5 +45,17 @@ export async function GET(request: Request): Promise<Response> {
     if (e instanceof WebError) return Response.json({ error: e.message }, { status: e.status, headers });
     console.error("war score page failed", e);
     return Response.json({ error: "เกิดข้อผิดพลาด ลองใหม่อีกครั้ง" }, { status: 500, headers });
+  }
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    const body = await request.json().catch(() => null);
+    return Response.json(await importGameScores(getDeps(), request.headers.get("Authorization"), body), { headers });
+  } catch (e) {
+    if (e instanceof WebError) return Response.json({ error: e.message }, { status: e.status, headers });
+    console.error("war score import failed", e);
+    return Response.json({ error: "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง" }, { status: 500, headers });
   }
 }

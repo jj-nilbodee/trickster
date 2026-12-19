@@ -37,6 +37,15 @@ input[type=search] { border: 1px solid var(--line); background: var(--card); bor
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 10px; }
 .tabs { display: flex; gap: 6px; }
 .tabs button[aria-pressed=true] { color: #fff; font-weight: 600; }
+.chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 10px; }
+.chips button { white-space: nowrap; border-radius: 999px; padding: 5px 14px; min-height: 34px; }
+.chips button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.chips button .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-left: 6px; vertical-align: middle; }
+td.medal { font-size: 16px; width: 1%; text-align: center; color: var(--muted); }
+th:nth-child(2), td:nth-child(2) { text-align: left; font-weight: 600; }
+tr.off td { text-align: left; font-weight: 400; }
+td.score { font-weight: 700; }
+tr.off td { color: var(--muted); }
 .tabs button[data-type=castle][aria-pressed=true] { background: var(--castle); border-color: var(--castle); }
 .tabs button[data-type=stone][aria-pressed=true] { background: var(--stone); border-color: var(--stone); }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
@@ -78,7 +87,7 @@ const TOKEN = "tt-auth";
 const NAME = { castle: "🏰 วอร์ตีปราสาท", stone: "🪨 วอร์พิทักษ์หิน" };
 const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const app = document.getElementById("app");
-const state = { data: null, type: "stone", wars: Number(localStorage.getItem("ws-wars")) || 8, q: "", sort: { col: "avg", dir: -1 } };
+const state = { data: null, type: "castle", view: null, wars: Number(localStorage.getItem("ws-wars")) || 8, q: "", sort: { col: "score", dir: -1 } };
 const fmt = (n) => (n === null || n === undefined ? "–" : n.toLocaleString("en-US"));
 const day = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d} ${TH_MONTH[m - 1]}`; };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -98,7 +107,6 @@ async function load() {
     if (res.status === 401) { localStorage.removeItem(TOKEN); return showLogin(body.error || "กรุณาเข้าสู่ระบบใหม่"); }
     if (!res.ok) return showError(body.error || "โหลดไม่สำเร็จ");
     state.data = body;
-    if (!body.types.stone.members.some((x) => x.sent) && body.types.castle.members.some((x) => x.sent)) state.type = "castle";
     render();
   } catch { showError("เชื่อมต่อไม่ได้ ลองใหม่อีกครั้ง"); }
 }
@@ -115,55 +123,76 @@ function showError(text) {
 function render() {
   const d = state.data, t = d.types[state.type];
   const q = state.q.trim().toLowerCase();
-  const sent = t.members.filter((x) => x.sent);
-  const lastScores = t.members.map((x) => x.wars[0].score).filter((s) => s !== null);
-  const lastAvg = lastScores.length ? Math.round(lastScores.reduce((a, b) => a + b, 0) / lastScores.length) : null;
-  // Top score in each war column
-  const top = t.dates.map((_, i) => Math.max(-1, ...t.members.map((x) => x.wars[i].score ?? -1)));
-  const stoneCols = true; // both wars have Totem dmg (ตีหิน)
-  const val = (x, col) => (col === "name" ? x.name.toLowerCase() : ["avg", "best", "kills", "deaths", "stone"].includes(col) ? x[col] ?? -1 : col === "sent" ? x.sent : x.wars[col].score ?? (x.wars[col].leave ? -0.5 : -1));
-  const rows = t.members
-    .filter((x) => !q || x.name.toLowerCase().includes(q))
-    .slice()
-    .sort((a, b) => { const A = val(a, state.sort.col), B = val(b, state.sort.col); return (A < B ? -1 : A > B ? 1 : 0) * state.sort.dir || a.name.localeCompare(b.name); });
-  const head = (col, label) => `<th data-col="${col}"${state.sort.col == col ? ` aria-sort="${state.sort.dir < 0 ? "descending" : "ascending"}"` : ""}>${label}${state.sort.col == col ? (state.sort.dir < 0 ? " ▾" : " ▴") : ""}</th>`;
-  const cell = (w, i) => w.score !== null
-    ? `<td class="${w.score === top[i] ? "top" : ""}">${fmt(w.score)}${w.kills !== null ? `<span class="kd">${w.kills}/${w.deaths}${stoneCols && w.stone !== null ? ` · ${fmt(w.stone)}` : ""}</span>` : ""}</td>`
-    : w.leave ? '<td class="leave">ลา</td>' : '<td class="none">–</td>';
+  const hasData = (i) => t.members.some((x) => x.wars[i].score !== null);
+  // Default view: the newest war that has scores, otherwise the average
+  if (state.view === null || (state.view !== "avg" && state.view >= t.dates.length)) {
+    const i = t.dates.findIndex((_, k) => hasData(k));
+    state.view = i >= 0 ? i : "avg";
+  }
+  const avgMode = state.view === "avg";
+  // One row per member for the chosen view
+  const all = t.members.map((x) => {
+    if (avgMode) return { name: x.name, score: x.avg, kills: x.kills, deaths: x.deaths, stone: x.stone, best: x.best, sent: x.sent, leave: false };
+    const w = x.wars[state.view];
+    return { name: x.name, score: w.score, kills: w.kills, deaths: w.deaths, stone: w.stone, leave: w.leave };
+  });
+  const val = (r, col) => (col === "name" ? r.name.toLowerCase() : r[col] ?? -1);
+  all.sort((a, b) => { const A = val(a, state.sort.col), B = val(b, state.sort.col); return (A < B ? -1 : A > B ? 1 : 0) * state.sort.dir || a.name.localeCompare(b.name); });
+  // Places by score, for medals
+  const byScore = all.filter((r) => r.score !== null).sort((a, b) => b.score - a.score);
+  const place = new Map(byScore.map((r, i) => [r.name, i + 1]));
+  const rows = all.filter((r) => !q || r.name.toLowerCase().includes(q));
+  const got = all.filter((r) => r.score !== null);
+  const total = got.reduce((s, r) => s + r.score, 0);
+  const medal = (n) => (n === 1 ? "🥇" : n === 2 ? "🥈" : n === 3 ? "🥉" : n ? n : "");
+  const head = (col, label) => `<th data-col="${col}"${state.sort.col === col ? ` aria-sort="${state.sort.dir < 0 ? "descending" : "ascending"}"` : ""}>${label}${state.sort.col === col ? (state.sort.dir < 0 ? " ▾" : " ▴") : ""}</th>`;
+  const cols = avgMode ? 8 : 7;
+  const line = (r) => r.score === null
+    ? `<tr class="off"><td class="medal"></td><td>${esc(r.name)}</td><td colspan="${cols - 2}">${avgMode ? "ยังไม่มีคะแนน" : r.leave ? "ลา" : "ไม่มีคะแนน"}</td></tr>`
+    : `<tr><td class="medal">${medal(place.get(r.name))}</td><td>${esc(r.name)}</td><td class="score">${fmt(r.score)}</td><td>${fmt(r.kills)}</td><td>${fmt(r.deaths)}</td><td>${fmt(r.stone)}</td>${avgMode ? `<td>${fmt(r.best)}</td><td>${r.sent}/${t.dates.length}</td>` : ""}</tr>`;
 
   app.innerHTML = `
     <div class="bar">
-      <div class="tabs">${["stone", "castle"].map((k) => `<button data-type="${k}" aria-pressed="${state.type === k}">${NAME[k]}</button>`).join("")}</div>
-      <select id="wars" aria-label="จำนวนวอร์">${[4, 8, 12, 26].map((n) => `<option value="${n}"${n === state.wars ? " selected" : ""}>${n} วอร์ล่าสุด</option>`).join("")}</select>
+      <div class="tabs">${["castle", "stone"].map((k) => `<button data-type="${k}" aria-pressed="${state.type === k}">${NAME[k]}</button>`).join("")}</div>
       <input type="search" id="q" placeholder="ค้นหาชื่อ" value="${esc(state.q)}">
     </div>
+    <div class="chips">
+      <button data-view="avg" aria-pressed="${avgMode}">📈 เฉลี่ย ${t.dates.length} วอร์</button>
+      ${t.dates.map((x, i) => `<button data-view="${i}" aria-pressed="${state.view === i}">${day(x)}${hasData(i) ? '<span class="dot"></span>' : ""}</button>`).join("")}
+      ${avgMode ? `<select id="wars" aria-label="จำนวนวอร์">${[4, 8, 12, 26].map((n) => `<option value="${n}"${n === state.wars ? " selected" : ""}>${n} วอร์ล่าสุด</option>`).join("")}</select>` : ""}
+    </div>
     <div class="stats">
-      <div class="stat"><b>${t.sentLast}/${d.memberCount}</b><span>ส่งคะแนนวอร์ล่าสุด (${day(t.dates[0])})</span></div>
-      <div class="stat"><b>${fmt(lastAvg)}</b><span>คะแนนเฉลี่ยวอร์ล่าสุด</span></div>
-      <div class="stat"><b>${sent.length}</b><span>คนที่เคยส่งใน ${t.dates.length} วอร์นี้</span></div>
-      <div class="stat"><b>${d.pending.length}</b><span>รูปรอตรวจ</span></div>
+      <div class="stat"><b>${got.length}/${d.memberCount}</b><span>${avgMode ? "คนที่มีคะแนนในช่วงนี้" : "คนที่มีคะแนนวอร์นี้"}</span></div>
+      <div class="stat"><b>${fmt(got.length ? Math.round(total / got.length) : null)}</b><span>คะแนนเฉลี่ยต่อคน</span></div>
+      ${avgMode ? "" : `<div class="stat"><b>${fmt(total)}</b><span>คะแนนรวมทั้งกิลด์</span></div>`}
+      ${[["score", avgMode ? "🏆 คะแนนเฉลี่ยสูงสุด" : "🏆 คะแนนสูงสุด"], ["kills", "⚔️ ฆ่ามากสุด"], ["deaths", "💀 ตายมากสุด"], ["stone", "🪨 ตีหินมากสุด"]].map(([k, label]) => {
+        const top = got.filter((r) => r[k] !== null).sort((a, b) => b[k] - a[k])[0];
+        return `<div class="stat"><b>${top && top[k] > 0 ? esc(top.name) : "–"}</b><span>${label}${top && top[k] > 0 ? " · " + fmt(top[k]) : ""}</span></div>`;
+      }).join("")}
     </div>
     <div class="wrap"><table>
-      <thead><tr>${head("name", "ชื่อ")}${head("avg", "เฉลี่ย")}${head("best", "สูงสุด")}${head("kills", "ฆ่า")}${head("deaths", "ตาย")}${stoneCols ? head("stone", "ตีหิน") : ""}${head("sent", "ส่ง")}${t.dates.map((x, i) => head(i, day(x))).join("")}</tr></thead>
-      <tbody>${rows.map((x) => `<tr><td>${esc(x.name)}</td><td class="avg">${fmt(x.avg)}</td><td>${fmt(x.best)}</td><td>${fmt(x.kills)}</td><td>${fmt(x.deaths)}</td>${stoneCols ? `<td>${fmt(x.stone)}</td>` : ""}<td>${x.sent}/${t.dates.length}</td>${x.wars.map(cell).join("")}</tr>`).join("") || `<tr><td colspan="${(stoneCols ? 7 : 6) + t.dates.length}" class="muted">ไม่พบชื่อนี้</td></tr>`}</tbody>
+      <thead><tr><th></th>${head("name", "ชื่อ")}${head("score", avgMode ? "คะแนนเฉลี่ย" : "คะแนน")}${head("kills", "ฆ่า")}${head("deaths", "ตาย")}${head("stone", "ตีหิน")}${avgMode ? head("best", "สูงสุด") + head("sent", "มีคะแนน") : ""}</tr></thead>
+      <tbody>${rows.map(line).join("") || `<tr><td colspan="${cols}" class="muted">ไม่พบชื่อนี้</td></tr>`}</tbody>
     </table></div>
-    <p class="muted" style="font-size:12px">ฆ่า ตาย ตีหิน = ค่าเฉลี่ยจากวอร์ที่ส่ง · ตัวเลขเล็กใต้คะแนน = ฆ่า/ตาย${stoneCols ? " · ตีหิน" : ""} · สีเขียว = สูงสุดของวอร์นั้น · – = ไม่ได้ส่ง · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
+    <p class="muted" style="font-size:12px">${avgMode ? "ในโหมดเฉลี่ย ทุกตัวเลข (และกล่องมากสุด) เป็นค่าเฉลี่ยต่อวอร์จากวอร์ที่มีคะแนน · " : ""}จุดเขียวบนวันที่ = มีคะแนนแล้ว · ลา = แจ้งลาวอร์ · กดหัวตารางเพื่อเรียง</p>
     <h2>❓ รอตรวจ (${d.pending.length})</h2>
     <div class="pending">${d.pending.map((p) => `<div class="item"><b>${esc(p.name)}</b> · ${p.war_type ? NAME[p.war_type] : "ไม่รู้วอร์"}${p.war_date ? " " + day(p.war_date) : ""} · ${fmt(p.score)} · ${esc(p.note)} · <a href="${esc(p.link)}" target="_blank" rel="noopener">ดูรูปใน Discord</a></div>`).join("") || '<p class="muted">ไม่มีรายการรอตรวจ 🎉</p>'}</div>
     <details class="import" id="imp"><summary>🎮 นำเข้าคะแนนจากเกม</summary>
-      <p class="muted" style="font-size:13px">วางสคริปต์ <a href="/war-scores-read.js" target="_blank">war-scores-read.js</a> ใน Console ของแท็บเกม เปิดหน้าต่างวอร์ แล้วกดวันที่ในประวัติ กด F9 สคริปต์จะคัดลอกข้อมูลให้ แล้วนำมาวางที่นี่ คะแนนจากเกมจะแทนคะแนนจากรูปของวอร์นั้น</p>
+      <p class="muted" style="font-size:13px">วางสคริปต์ <a href="/war-scores-read.js" target="_blank">war-scores-read.js</a> ใน Console ของแท็บเกม เปิดหน้าต่างวอร์ แล้วกดวันที่ในประวัติ (กดได้หลายวัน) กด F9 สคริปต์จะคัดลอกข้อมูลให้ แล้วนำมาวางที่นี่ คะแนนจากเกมจะแทนคะแนนจากรูปของวอร์นั้น</p>
       <textarea id="impText" placeholder='{"guild":"UpP€l2","wars":[...]}'></textarea>
       <button class="primary" id="impBtn">บันทึกคะแนน</button> <span id="impMsg" class="muted"></span>
     </details>
     <p class="muted" style="font-size:12px">แก้รูปที่รอตรวจได้ด้วยคำสั่ง <code>/warscore</code> ใน Discord · อัปเดต ${day(d.today)}</p>`;
 
-  app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { state.type = b.dataset.type; render(); }));
-  app.querySelectorAll("th").forEach((th) => (th.onclick = () => {
-    const col = /^\d+$/.test(th.dataset.col) ? Number(th.dataset.col) : th.dataset.col;
+  app.querySelectorAll(".tabs button").forEach((b) => (b.onclick = () => { state.type = b.dataset.type; state.view = null; render(); }));
+  app.querySelectorAll(".chips button").forEach((b) => (b.onclick = () => { state.view = b.dataset.view === "avg" ? "avg" : Number(b.dataset.view); render(); }));
+  app.querySelectorAll("th[data-col]").forEach((th) => (th.onclick = () => {
+    const col = th.dataset.col;
     state.sort = state.sort.col === col ? { col, dir: -state.sort.dir } : { col, dir: col === "name" ? 1 : -1 };
     render();
   }));
-  document.getElementById("wars").onchange = (e) => { state.wars = Number(e.target.value); localStorage.setItem("ws-wars", state.wars); load(); };
+  const ws = document.getElementById("wars");
+  if (ws) ws.onchange = (e) => { state.wars = Number(e.target.value); localStorage.setItem("ws-wars", state.wars); load(); };
   document.getElementById("impBtn").onclick = importGame;
   const qi = document.getElementById("q");
   qi.oninput = (e) => { state.q = e.target.value; render(); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };

@@ -1,4 +1,4 @@
-// Guild war score reader v2 (listen only). Paste into the Console of the PlayTrickster tab,
+// Guild war score reader v3 (listen only). Paste into the Console of the PlayTrickster tab,
 // then open the guild war window > history and click each date you want (castle and stone). Press F9 to finish.
 // It copies JSON for the "นำเข้าคะแนนจากเกม" box on https://upper-trickster.vercel.app/warscores
 // Fields per player: 967 Totem dmg, 1135 deaths, 1194 kills, 2955 captures, 3170 guild, 3351 name (checked against the 19/12 window).
@@ -14,10 +14,13 @@
     const res = {}; let g = 0; while (o < u.length && g++ < 300) { const k = rv(); res[k] = val(u[o++]); } if (o !== u.length) throw 1; return res; };
   const decAny = p => { for (let s = 13; s < 26; s++) { try { const d = dec(p, s); if (Object.keys(d).length) return d; } catch (e) {} } return null; };
   const view = d => d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
-  const findList = o => { if (!o || typeof o !== 'object') return null; for (const v of Object.values(o)) { if (Array.isArray(v) && v.length && v[0] && typeof v[0] === 'object' && '3351' in v[0] && '967' in v[0]) return v; const r = !Array.isArray(v) && findList(v); if (r) return r; } return null; };
-  let wantDate = 'latest';
-  subtle.encrypt = async function (a, k, d) { try { for (const p of split(view(d))) { const o = decAny(p); if (o && o[2591] === 'history') wantDate = o[401] || 'latest'; } } catch (e) {} return oe.call(subtle, a, k, d); };
-  subtle.decrypt = async function (a, k, d) { const r = await od.call(subtle, a, k, d); try { for (const p of split(new Uint8Array(r))) { if (p.length < 300) continue; const o = decAny(p); if (!o) continue; if (o[2961]) guild = o[2961]; const list = findList(o); if (!list) continue;
+  const isP = x => x && typeof x === 'object' && !Array.isArray(x) && '3351' in x && ('1194' in x || '967' in x || '1135' in x || '3170' in x);
+  const findList = o => { if (!o || typeof o !== 'object') return null; for (const v of Object.values(o)) { if (Array.isArray(v) && v.some(isP)) return v.filter(isP); const r = !Array.isArray(v) && findList(v); if (r) return r; } return null; };
+  const b64 = p => { let s = ''; for (let i = 0; i < p.length; i++) s += String.fromCharCode(p[i]); return btoa(s); };
+  let wantDate = 'latest', lastReq = 0, hooked = false; const debug = [];
+  subtle.encrypt = async function (a, k, d) { try { for (const p of split(view(d))) { const o = decAny(p); if (o && o[2591] === 'history') { wantDate = o[401] || 'latest'; lastReq = Date.now(); console.log('[war-scores] ขอประวัติวันที่ ' + wantDate); } } } catch (e) {} return oe.call(subtle, a, k, d); };
+  subtle.decrypt = async function (a, k, d) { const r = await od.call(subtle, a, k, d); try { if (!hooked) { hooked = true; console.log('[war-scores] ต่อกับเกมได้แล้ว'); } for (const p of split(new Uint8Array(r))) { if (p.length < 300) continue; const o = decAny(p); if (o && o[2961]) guild = o[2961]; const list = o && findList(o);
+    if (!list) { if (Date.now() - lastReq < 8000 && debug.length < 6) { debug.push({ type: p[13] | (p[14] << 8), size: p.length, keys: o ? Object.keys(o).slice(0, 20) : null, b64: b64(p.subarray(0, 20000)) }); console.log('[war-scores] ได้ข้อความขนาด ' + p.length + (o ? ' (อ่านได้ แต่ไม่พบรายชื่อ)' : ' (อ่านไม่ได้)')); } continue; }
     const date = String(o[401] || wantDate).slice(-8), type = o[2506] === 'stone' ? 'stone' : 'castle', key = type + date;
     const rows = list.map(x => { const k = x[1194] || 0, t = x[967] || 0; return { name: x[3351], guild: x[3170], kills: k, deaths: x[1135] || 0, stone: t, captures: x[2955] || 0, score: k * 100 + Math.floor(t * 10 / 3) + (x[2955] || 0) * 1000 }; });
     const i = wars.findIndex(w => w.type + w.date === key); if (i >= 0) wars[i].rows = rows; else wars.push({ type, date, rows });
@@ -26,6 +29,6 @@
   await new Promise(r => { const k = e => { if (e.key === 'F9') { removeEventListener('keydown', k, true); r(); } }; addEventListener('keydown', k, true); setTimeout(r, 600000); });
   subtle.encrypt = oe; subtle.decrypt = od;
   if (guild) for (const w of wars) w.rows = w.rows.filter(r => r.guild === guild);
-  const txt = JSON.stringify({ guild, wars });
+  const txt = JSON.stringify(wars.length ? { guild, wars } : { guild, wars, debug, hooked, lastReq: !!lastReq });
   try { await navigator.clipboard.writeText(txt); console.log('[war-scores] คัดลอกแล้ว ' + wars.length + ' วอร์ ไปวางในหน้า warscores > นำเข้าคะแนนจากเกม'); } catch (e) { console.log(txt); console.log('[war-scores] คัดลอกไม่ได้ ก็อปข้อความด้านบนแทน'); }
 })();

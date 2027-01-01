@@ -69,6 +69,8 @@
 .pg[data-page="exp-calculator"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#5a4fb0; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="exp-calculator"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#b3abf5; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="fortune"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#8a4fb0; --done:#2f7a4a; --warn:#9a5b00 }
+.pg[data-page="card-book"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#c0396b; --done:#2f7a4a; --warn:#9a5b00 }
+.dark .pg[data-page="card-book"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f08cb0; --done:#7fd19b; --warn:#f0b35a }
 .dark .pg[data-page="fortune"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#d1a8f0; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="melting"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#a0522d; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="melting"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f0a77c; --done:#7fd19b; --warn:#f0b35a }

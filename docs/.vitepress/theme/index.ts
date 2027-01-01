@@ -17,6 +17,7 @@ import MapDB from './MapDB.vue'
 import DamageCalc from './DamageCalc.vue'
 import FortuneCalc from './FortuneCalc.vue'
 import MeltingCalc from './MeltingCalc.vue'
+import CardBook from './CardBook.vue'
 import AccountMenu from './AccountMenu.vue'
 import { initSync } from './sync'
 import './styles/hub.css'
@@ -50,5 +51,6 @@ export default {
     app.component('DamageCalc', DamageCalc)
     app.component('FortuneCalc', FortuneCalc)
     app.component('MeltingCalc', MeltingCalc)
+    app.component('CardBook', CardBook)
   },
 } satisfies Theme

@@ -26,6 +26,7 @@ const guideGroups = [
       ['สูตรคำนวณดาเมจ', '/damage'],
       ['สีผมและฉายา', '/character-look'],
       ['คำนวณดูดวง Stella', '/fortune'],
+      ['สมุดการ์ด', '/card-book'],
     ]),
   },
   {

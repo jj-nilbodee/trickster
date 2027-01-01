@@ -42,10 +42,8 @@ const used = (c: Card) => { const l = level(c); return !l ? 0 : c.k in ins ? Mat
 /** Copies still needed to bring this card from where it is to the goal. */
 const need = (c: Card) => (level(c) >= goal.value ? 0 : Math.max(0, COPIES[c.t][goal.value - 1] - used(c)))
 const reached = (c: Card) => level(c) >= goal.value
-/** Copies to go from the current level to the next one (0 when already 3★). */
-const next = (c: Card) => { const l = level(c); return l >= 4 ? 0 : COPIES[c.t][l] - (l ? COPIES[c.t][l - 1] : 0) }
-/** Extra copies already put toward the next star, e.g. 1 of 4. */
-const partial = (c: Card) => { const l = level(c); return l && l < 4 ? used(c) - COPIES[c.t][l - 1] : 0 }
+/** The next star for this card (1-3, or 0 when it has all 3) and the copies still needed to reach it. */
+const nextStar = (c: Card) => { const l = level(c); if (l >= 4) return { s: 0, n: 0 }; const t = Math.max(2, l + 1); return { s: t - 1, n: COPIES[c.t][t - 1] - used(c) } }
 
 function set(c: Card, l: number) {
   const v = level(c) === l ? l - 1 : l // tapping the current level steps it back one
@@ -214,7 +212,8 @@ onMounted(() => {
       <ul>
         <li v-for="c in g.list" :key="c.k" :class="{ done: reached(c), lv: level(c) > 0 }">
           <span class="n">{{ c.n }}<span v-if="!c.d" class="nd">นอกเด็ค</span>
-            <span class="m">{{ group === 'type' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}<template v-if="need(c)"> · อีก {{ need(c) }} ใบ</template><template v-if="partial(c)"> · ดาวถัดไป {{ partial(c) }}/{{ next(c) }}</template></span>
+            <span class="m">{{ group === 'type' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}</span>
+            <span class="nx">{{ nextStar(c).s ? `ถึง ${nextStar(c).s}★ อีก ${nextStar(c).n} ใบ` : 'ครบ 3 ดาวแล้ว' }}<span v-if="need(c) > nextStar(c).n" class="gl"> · ถึงเป้า {{ need(c) }}</span></span>
           </span>
           <span class="lvs" role="group" :aria-label="'ระดับของ ' + c.n">
             <button v-for="(t, i) in LEVELS" :key="t" type="button" :class="{ on: level(c) >= i + 1 }" :aria-pressed="level(c) === i + 1" :title="i ? t : 'ลงสมุดแล้ว'" @click="set(c, i + 1)">{{ t }}</button>
@@ -260,6 +259,9 @@ onMounted(() => {
 .pg-guide .cardbook .imp ol { margin: 8px 0; padding-left: 20px }
 .pg-guide .cardbook .imp .m { font-size: .85rem; color: var(--muted); margin: 0 0 8px }
 .pg-guide .cardbook .imp textarea { flex: 1 1 220px; font: inherit; font-size: 16px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); resize: vertical }
+.pg-guide .cardbook li .nx { display: block; font-size: .8rem; font-weight: 600; color: var(--accent) }
+.pg-guide .cardbook li.done .nx { color: var(--done) }
+.pg-guide .cardbook li .nx .gl { font-weight: 400; color: var(--muted); white-space: nowrap }
 .pg-guide .cardbook .lvs { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
 .pg-guide .cardbook .lvs button { font: inherit; font-size: .8rem; min-width: 38px; min-height: 36px; padding: 0 4px; border: 0; border-left: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; white-space: nowrap }
 .pg-guide .cardbook .lvs button:first-child { border-left: 0 }

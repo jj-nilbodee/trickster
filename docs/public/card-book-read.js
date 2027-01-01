@@ -11,14 +11,14 @@
   const decAny = p => { for (let s = 13; s < 26; s++) { try { const d = dec(p, s); if (Object.keys(d).length) return d; } catch (e) {} } return null; };
   // A card entry: an object with a name ending in " Card" and an item id 24000-24999. Field ids change with game
   // updates, so the fields are told apart by their values: level is -1..3 (-1 = not in the book, 0 = placed, 1-3 = stars),
-  // spare copies are 0 or more.
+  // the other count is extra copies already put into the book (0 or more).
   const cardsIn = root => { const out = []; const walk = o => { if (!o || typeof o !== 'object') return; if (!Array.isArray(o)) { const ks = Object.keys(o); const nk = ks.find(k => typeof o[k] === 'string' && / Card$/.test(o[k])); const ik = ks.find(k => Number.isInteger(o[k]) && o[k] >= 24000 && o[k] < 25000); if (nk && ik) { out.push(o); return; } } for (const k in o) walk(o[k]); }; walk(root); return out; };
   let got = null;
   function read(list) {
     const ks = Object.keys(list[0]).filter(k => list.every(o => Number.isInteger(o[k]) && (o[k] < 24000 || o[k] >= 25000)));
     const lvK = ks.find(k => list.some(o => o[k] === -1) && list.every(o => o[k] >= -1 && o[k] <= 3));
     const rest = ks.filter(k => k !== lvK && list.every(o => o[k] >= 0));
-    // The other two are card type (0-5) and spare copies. Cards not in the book almost always have 0 spare copies.
+    // The other two are card type (0-5) and copies put in. Cards not in the book always have 0 copies put in.
     const out = list.filter(o => o[lvK] === -1), zeros = k => out.filter(o => o[k] === 0).length;
     const spK = rest.sort((a, b) => zeros(b) - zeros(a))[0];
     const nk = Object.keys(list[0]).find(k => typeof list[0][k] === 'string');

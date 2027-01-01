@@ -3,13 +3,14 @@
 // how many copies are still needed for the chosen goal, and the deck/accumulated-star totals.
 // Progress is saved in localStorage under KEY; sync.ts sends keys ending in -v1 to the account when logged in.
 // The game's own card book can be imported: card-book-read.js (a listen-only console script for the game tab) opens
-// this page with #import=<json>, or its copied text can be pasted. JSON: {v:1, t, n, c: {"<card name>": [level, spare]}}
-// where level is 0 not in book .. 4 = 3★ (the game sends -1..3) and spare is copies of that card in the bag.
+// this page with #import=<json>, or its copied text can be pasted. JSON: {v:1, t, n, c: {"<card name>": [level, dupes]}}
+// where level is 0 not in book .. 4 = 3★ (the game sends -1..3) and dupes is how many extra copies of that card have been
+// put into the book so far (so a card part way to its next star shows how far it is).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { CARDS, COPIES, DECKS, TYPES } from './card-book'
 
 const KEY = 'card-book-v1'
-const BAG = 'card-book-bag-v1' // {t: import time, s: {card key: spare copies in the bag}}
+const INS = 'card-book-ins-v1' // {t: import time, s: {card key: extra copies put in, from the game}}
 const UI = 'tt-card-book-ui' // goal, grouping, filters: per device, not synced
 
 type Card = { n: string; t: number; k: string; d: string }
@@ -27,9 +28,8 @@ const ft = ref(-1)
 const hide = ref(false)
 const q = ref('')
 const ready = ref(false)
-const bag = reactive<Record<string, number>>({})
-const bagAt = ref(0)
-const canOnly = ref(false)
+const ins = reactive<Record<string, number>>({})
+const insAt = ref(0)
 const note = ref<{ text: string; undo?: Record<string, number>; warn?: string } | null>(null)
 const paste = ref('')
 
@@ -37,37 +37,32 @@ const LEVELS = ['ลง', '1★', '2★', '3★']
 const GOALS = [[1, 'ลงสมุด'], [2, '1 ดาว'], [3, '2 ดาว'], [4, '3 ดาว']] as const
 const level = (c: Card) => lv[c.k] || 0
 const stars = (c: Card) => Math.max(0, level(c) - 1)
-/** Copies still needed to bring this card from its level to the goal. */
-const need = (c: Card) => {
-  const l = level(c), g = goal.value
-  if (l >= g) return 0
-  return COPIES[c.t][g - 1] - (l ? COPIES[c.t][l - 1] : 0)
-}
+/** Copies used so far: the game's count when imported, else exactly what the level takes. */
+const used = (c: Card) => { const l = level(c); return !l ? 0 : c.k in ins ? Math.max(1 + ins[c.k], COPIES[c.t][l - 1]) : COPIES[c.t][l - 1] }
+/** Copies still needed to bring this card from where it is to the goal. */
+const need = (c: Card) => (level(c) >= goal.value ? 0 : Math.max(0, COPIES[c.t][goal.value - 1] - used(c)))
 const reached = (c: Card) => level(c) >= goal.value
-const spare = (c: Card) => bag[c.k] || 0
 /** Copies to go from the current level to the next one (0 when already 3★). */
 const next = (c: Card) => { const l = level(c); return l >= 4 ? 0 : COPIES[c.t][l] - (l ? COPIES[c.t][l - 1] : 0) }
-/** The bag already holds what the next step needs: place it, or add a star. */
-const ready1 = (c: Card) => bagAt.value > 0 && next(c) > 0 && spare(c) >= next(c)
-const short = (c: Card) => Math.max(0, need(c) - spare(c))
+/** Extra copies already put toward the next star, e.g. 1 of 4. */
+const partial = (c: Card) => { const l = level(c); return l && l < 4 ? used(c) - COPIES[c.t][l - 1] : 0 }
 
 function set(c: Card, l: number) {
   const v = level(c) === l ? l - 1 : l // tapping the current level steps it back one
   if (v > 0) lv[c.k] = v
   else delete lv[c.k]
+  if (c.k in ins) { delete ins[c.k]; saveIns() } // a level set by hand replaces the game's count
 }
 
 const total = computed(() => {
-  let placed = 0, st = 0, left = 0, done = 0, miss = 0, up = 0
+  let placed = 0, st = 0, left = 0, done = 0
   for (const c of cards) {
     if (level(c)) placed++
     if (c.d) st += stars(c)
     left += need(c)
-    miss += short(c)
     if (reached(c)) done++
-    if (ready1(c)) up++
   }
-  return { placed, st, left, done, miss, up }
+  return { placed, st, left, done }
 })
 const byType = computed(() => TYPES.map((_, i) => {
   const cs = cards.filter(c => c.t === i)
@@ -76,7 +71,7 @@ const byType = computed(() => TYPES.map((_, i) => {
 
 const needle = computed(() => q.value.trim().toLowerCase())
 const shown = (c: Card) =>
-  (ft.value < 0 || c.t === ft.value) && !(hide.value && reached(c)) && (!canOnly.value || ready1(c)) &&
+  (ft.value < 0 || c.t === ft.value) && !(hide.value && reached(c)) &&
   (!needle.value || c.n.toLowerCase().includes(needle.value) || c.d.toLowerCase().includes(needle.value))
 
 const groups = computed(() => {
@@ -120,10 +115,10 @@ function importGame(raw: string) {
   for (const c of cards) {
     const [l, sp] = got[c.k] || [0, 0]
     if (l) lv[c.k] = l; else delete lv[c.k]
-    if (sp) bag[c.k] = sp; else delete bag[c.k]
+    if (l && sp) ins[c.k] = sp; else delete ins[c.k]
   }
-  bagAt.value = Number(d.t) || Date.now()
-  saveBag()
+  insAt.value = Number(d.t) || Date.now()
+  saveIns()
   const placed = Object.values(got).filter(x => x[0] > 0).length
   note.value = { text: `นำเข้าจากเกมแล้ว · ลงสมุด ${placed} ใบ`, undo, warn: odd.length ? 'ชื่อที่ไม่รู้จัก: ' + odd.join(', ') : '' }
 }
@@ -137,8 +132,8 @@ const copied = ref(false)
 async function copyCode() {
   try { await navigator.clipboard.writeText(await (await fetch('/card-book-read.js')).text()); copied.value = true; setTimeout(() => (copied.value = false), 3000) } catch {}
 }
-function saveBag() { try { localStorage.setItem(BAG, JSON.stringify({ t: bagAt.value, s: bag })) } catch {} }
-const bagDate = computed(() => bagAt.value ? new Date(bagAt.value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '')
+function saveIns() { try { localStorage.setItem(INS, JSON.stringify({ t: insAt.value, s: ins })) } catch {} }
+const insDate = computed(() => insAt.value ? new Date(insAt.value).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '')
 
 onMounted(() => {
   try {
@@ -152,9 +147,9 @@ onMounted(() => {
     hide.value = !!u.hide
   } catch {}
   try {
-    const b = JSON.parse(localStorage.getItem(BAG) || '{}')
-    for (const c of cards) if (b.s?.[c.k] > 0) bag[c.k] = b.s[c.k]
-    bagAt.value = Number(b.t) || 0
+    const b = JSON.parse(localStorage.getItem(INS) || '{}')
+    for (const c of cards) if (b.s?.[c.k] > 0) ins[c.k] = b.s[c.k]
+    insAt.value = Number(b.t) || 0
   } catch {}
   ready.value = true
   watch(lv, () => { try { localStorage.setItem(KEY, JSON.stringify(lv)) } catch {} }, { deep: true })
@@ -175,17 +170,16 @@ onMounted(() => {
       <div><b>{{ total.placed }}<small>/239</small></b><span>ลงสมุดแล้ว</span></div>
       <div><b>{{ total.st }}<small>/687</small></b><span>ดาวสะสม</span></div>
       <div><b>{{ fmt(total.left) }}</b><span>การ์ดที่ยังต้องใช้ถึง {{ GOALS[goal - 1][1] }} (ใบ)</span></div>
-      <div v-if="bagAt"><b>{{ fmt(total.miss) }}</b><span>ยังต้องหาเพิ่ม หักใบในกระเป๋าแล้ว</span></div>
     </div>
     <p v-if="note" class="note" role="status">{{ note.text }}<button v-if="note.undo" type="button" class="c" @click="undoImport">ย้อนกลับ</button><span v-if="note.warn" class="warn">{{ note.warn }}</span></p>
     <details class="imp">
-      <summary>ดึงข้อมูลจากเกม<span v-if="bagAt" class="m"> · ล่าสุด {{ bagDate }}</span></summary>
+      <summary>ดึงข้อมูลจากเกม<span v-if="insAt" class="m"> · ล่าสุด {{ insDate }}</span></summary>
       <ol>
         <li>เปิดเกมในเบราว์เซอร์ กด F12 ไปที่ Console แล้ววางโค้ด <button type="button" class="c" @click="copyCode">{{ copied ? 'คัดลอกแล้ว' : 'คัดลอกโค้ด' }}</button> <a href="/card-book-read.js" target="_blank">ดูโค้ด</a> (ครั้งแรกอาจต้องพิมพ์ allow pasting ก่อน)</li>
         <li>ไปคุยกับ Stylist Noir แล้วเปิดสมุดการ์ด รอจนขึ้นว่าได้สมุดการ์ดแล้ว</li>
         <li>กด F9 หน้านี้จะเปิดขึ้นมาพร้อมข้อมูลทุกใบ ถ้าเบราว์เซอร์บล็อกหน้าต่างใหม่ ข้อมูลจะถูกคัดลอกไว้ ให้วางในช่องด้านล่าง</li>
       </ol>
-      <p class="m">โค้ดแค่อ่านข้อมูลที่เกมส่งมาตอนเปิดสมุด ไม่ส่งหรือกดอะไรในเกม ดึงแล้วระดับของทุกใบจะเปลี่ยนตามในเกม และนับใบซ้ำในกระเป๋าให้ด้วย</p>
+      <p class="m">โค้ดแค่อ่านข้อมูลที่เกมส่งมาตอนเปิดสมุด ไม่ส่งหรือกดอะไรในเกม ดึงแล้วระดับของทุกใบจะเปลี่ยนตามในเกม รวมถึงใบซ้ำที่ใส่ไปแล้วแต่ยังไม่ถึงดาวถัดไป</p>
       <div class="row"><textarea v-model="paste" rows="2" placeholder="วางข้อมูลที่คัดลอกจากเกม (ขึ้นต้นด้วย TTCARD)" aria-label="ข้อมูลจากเกม"></textarea><button type="button" class="c on" :disabled="!paste.trim()" @click="importGame(paste); paste = ''">นำเข้า</button></div>
     </details>
     <div class="meter"><i :style="{ width: (total.done / 239 * 100) + '%' }"></i></div>
@@ -206,7 +200,6 @@ onMounted(() => {
           <button type="button" class="c" :class="{ on: group === 'deck' }" :aria-pressed="group === 'deck'" @click="group = 'deck'">ตามเด็ค</button>
         </div>
         <label class="hide"><input v-model="hide" type="checkbox" /> ซ่อนใบที่ถึงเป้าแล้ว</label>
-        <label v-if="bagAt" class="hide"><input v-model="canOnly" type="checkbox" /> เฉพาะใบที่ลงหรืออัพได้เลย ({{ total.up }})</label>
       </div>
     </div>
 
@@ -221,8 +214,7 @@ onMounted(() => {
       <ul>
         <li v-for="c in g.list" :key="c.k" :class="{ done: reached(c), lv: level(c) > 0 }">
           <span class="n">{{ c.n }}<span v-if="!c.d" class="nd">นอกเด็ค</span>
-            <span v-if="ready1(c)" class="up">{{ level(c) ? 'อัพได้' : 'ลงได้' }}</span>
-            <span class="m">{{ group === 'type' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}<template v-if="need(c)"> · อีก {{ bagAt ? short(c) : need(c) }} ใบ</template><template v-if="spare(c)"> · มี {{ spare(c) }}</template></span>
+            <span class="m">{{ group === 'type' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}<template v-if="need(c)"> · อีก {{ need(c) }} ใบ</template><template v-if="partial(c)"> · ดาวถัดไป {{ partial(c) }}/{{ next(c) }}</template></span>
           </span>
           <span class="lvs" role="group" :aria-label="'ระดับของ ' + c.n">
             <button v-for="(t, i) in LEVELS" :key="t" type="button" :class="{ on: level(c) >= i + 1 }" :aria-pressed="level(c) === i + 1" :title="i ? t : 'ลงสมุดแล้ว'" @click="set(c, i + 1)">{{ t }}</button>
@@ -260,7 +252,6 @@ onMounted(() => {
 .pg-guide .cardbook li .m, .pg-guide .cardbook > .m { display: block; font-size: .8rem; color: var(--muted) }
 .pg-guide .cardbook li.done .n { color: var(--done) }
 .pg-guide .cardbook .nd { font-size: .7rem; border: 1px solid var(--muted); color: var(--muted); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: 2px }
-.pg-guide .cardbook .up { font-size: .7rem; background: var(--done); color: var(--surface); border-radius: 4px; padding: 0 5px; margin-left: 6px; white-space: nowrap; vertical-align: 2px }
 .pg-guide .cardbook .note { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--surface); border: 1px solid var(--done); border-radius: 10px; padding: 8px 12px }
 .pg-guide .cardbook .note .warn { flex-basis: 100%; font-size: .85rem; color: var(--warn) }
 .pg-guide .cardbook .imp { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px }

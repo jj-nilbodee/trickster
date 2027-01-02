@@ -11,6 +11,7 @@ const guideGroups = [
     items: items([
       ['เควสรายวัน', '/daily-quests'],
       ['เควสการ์ด', '/card-girl-quests'],
+      ['เควส Phantom School', '/phantom-school-quests'],
       ['เควสสกิล', '/skill-quests'],
       ['เควสล่ามอน', '/monster-quests'],
       ['Party Quest', '/party-quests'],

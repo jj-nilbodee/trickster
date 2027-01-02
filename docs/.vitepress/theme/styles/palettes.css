@@ -2,8 +2,6 @@
 .dark .pg[data-page="daily-quests"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f2b07a; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="card-girl-quests"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#7a3fa0; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="card-girl-quests"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#cfa3ef; --done:#7fd19b; --warn:#f0b35a }
-.pg[data-page="phantom-school-quests"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#3f5fa0; --done:#2f7a4a; --warn:#9a5b00 }
-.dark .pg[data-page="phantom-school-quests"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#a3bdef; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="tower-of-chaos"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#8a2f4a; --done:#2f7a4a; --warn:#9a5b00 }
 .dark .pg[data-page="tower-of-chaos"] { --surface:#1b1d20; --fg:#e8e6e1; --muted:#a3a7ac; --line:#30333a; --chip:#25282d; --accent:#f09ab4; --done:#7fd19b; --warn:#f0b35a }
 .pg[data-page="leveling-maps"] { --surface:#ffffff; --fg:#1d1f22; --muted:#5d6268; --line:#dcdad4; --chip:#eceae4; --accent:#5a4fb0; --done:#2f7a4a; --warn:#9a5b00 }

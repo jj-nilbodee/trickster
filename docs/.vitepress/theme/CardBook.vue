@@ -7,7 +7,7 @@
 // where level is 0 not in book .. 4 = 3★ (the game sends -1..3) and dupes is how many extra copies of that card have been
 // put into the book so far (so a card part way to its next star shows how far it is).
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { CARDS, COPIES, DECKS, TYPES } from './card-book'
+import { CARDS, COPIES, DECKS, POWERS, TYPES } from './card-book'
 
 const KEY = 'card-book-v1'
 const INS = 'card-book-ins-v1' // {t: import time, s: {card key: extra copies put in, from the game}}
@@ -27,6 +27,9 @@ const group = ref<'type' | 'deck'>('type')
 const ft = ref(-1)
 const hide = ref(false)
 const q = ref('')
+const pick = ref('') // deck whose power was picked from the list, '' = all
+const STRENGTH = [60, 70, 85, 100]
+const powerList = [0, 1].map(k => ({ k, label: k ? 'พลังทั่วไป' : 'พลังต่อสู้', decks: DECKS.map(d => d[0]).filter(n => POWERS[n]?.[1] === k) }))
 const ready = ref(false)
 const ins = reactive<Record<string, number>>({})
 const insAt = ref(0)
@@ -70,22 +73,27 @@ const byType = computed(() => TYPES.map((_, i) => {
 const needle = computed(() => q.value.trim().toLowerCase())
 const shown = (c: Card) =>
   (ft.value < 0 || c.t === ft.value) && !(hide.value && reached(c)) &&
-  (!needle.value || c.n.toLowerCase().includes(needle.value) || c.d.toLowerCase().includes(needle.value))
+  (!needle.value || c.n.toLowerCase().includes(needle.value) || c.d.toLowerCase().includes(needle.value) ||
+    (!!c.d && (POWERS[c.d]?.[0] + ' ' + POWERS[c.d]?.[2]).toLowerCase().includes(needle.value)))
 
 const groups = computed(() => {
-  const gs: { id: string; title: string; note: string; cs: Card[] }[] =
-    group.value === 'type'
+  const gs: { id: string; title: string; note: string; cs: Card[]; deck?: string }[] =
+    pick.value
+      ? [{ id: 'p', title: 'เด็ค ' + pick.value, note: '', cs: DECKS.find(d => d[0] === pick.value)![1].map(x => byName[x]), deck: pick.value }]
+      : group.value === 'type'
       ? TYPES.map((t, i) => ({ id: 't' + i, title: t, note: '', cs: cards.filter(c => c.t === i) }))
-      : DECKS.map(([n, cs], i) => ({ id: 'd' + i, title: 'เด็ค ' + n, note: '', cs: cs.map(x => byName[x]) }))
+      : DECKS.map(([n, cs], i) => ({ id: 'd' + i, title: 'เด็ค ' + n, note: '', cs: cs.map(x => byName[x]), deck: n }))
           .concat([{ id: 'nd', title: 'ไม่อยู่ในเด็ค', note: 'ไม่นับดาวสะสม', cs: cards.filter(c => !c.d) }])
   return gs.map(g => {
     const done = g.cs.filter(reached).length
-    let deck = ''
-    if (group.value === 'deck' && g.id !== 'nd') {
-      const open = g.cs.every(c => level(c) > 0)
-      deck = open ? `เปิดเด็คแล้ว · ${Math.min(...g.cs.map(stars))} ดาว` : `ลงแล้ว ${g.cs.filter(c => level(c) > 0).length}/${g.cs.length}`
+    let deck = '', power = null as null | { name: string; kind: string; eff: string; now: string }
+    if (g.deck) {
+      const open = g.cs.every(c => level(c) > 0), st = open ? Math.min(...g.cs.map(stars)) : -1
+      deck = open ? `เปิดเด็คแล้ว · ${st} ดาว` : `ลงแล้ว ${g.cs.filter(c => level(c) > 0).length}/${g.cs.length}`
+      const p = POWERS[g.deck]
+      if (p) power = { name: p[0], kind: p[1] ? 'พลังทั่วไป' : 'พลังต่อสู้', eff: p[2], now: open ? `ตอนนี้แรง ${STRENGTH[st]}%` : 'ยังไม่ได้พลัง ต้องลงครบทุกใบในเด็ค' }
     }
-    return { ...g, done, deck, list: g.cs.filter(shown) }
+    return { ...g, done, deck, power, list: pick.value ? g.cs : g.cs.filter(shown) }
   }).filter(g => g.list.length)
 })
 
@@ -199,6 +207,15 @@ onMounted(() => {
         </div>
         <label class="hide"><input v-model="hide" type="checkbox" /> ซ่อนใบที่ถึงเป้าแล้ว</label>
       </div>
+      <div class="row">
+        <select v-model="pick" class="pw" aria-label="เลือกดูพลังเด็ค">
+          <option value="">พลังเด็ค: ดูทุกเด็ค</option>
+          <optgroup v-for="g in powerList" :key="g.k" :label="g.label">
+            <option v-for="d in g.decks" :key="d" :value="d">{{ POWERS[d][0] }} · เด็ค {{ d }}</option>
+          </optgroup>
+        </select>
+        <button v-if="pick" type="button" class="c" @click="pick = ''">ดูทั้งหมด</button>
+      </div>
     </div>
 
     <p v-if="!ready" class="m">กำลังโหลด…</p>
@@ -207,12 +224,13 @@ onMounted(() => {
       <h2>{{ g.title }} <span class="cnt" :class="{ full: g.done === g.cs.length }">{{ g.done }}/{{ g.cs.length }}</span>
         <span v-if="g.deck" class="cnt">{{ g.deck }}</span>
         <span v-if="g.note" class="cnt">{{ g.note }}</span>
-        <span v-if="group === 'type'" class="cnt">{{ copiesLine(Number(g.id.slice(1))) }}</span>
+        <span v-if="g.id[0] === 't'" class="cnt">{{ copiesLine(Number(g.id.slice(1))) }}</span>
       </h2>
+      <div v-if="g.power" class="pow"><b>{{ g.power.name }}</b> <span class="kd">{{ g.power.kind }}</span> {{ g.power.eff }} <span class="m">ค่าเต็มตอนเด็ค 3 ดาว · {{ g.power.now }}</span></div>
       <ul>
         <li v-for="c in g.list" :key="c.k" :class="{ done: reached(c), lv: level(c) > 0 }">
           <span class="n">{{ c.n }}<span v-if="!c.d" class="nd">นอกเด็ค</span>
-            <span class="m">{{ group === 'type' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}</span>
+            <span class="m">{{ g.deck ? TYPES[c.t] : g.id[0] === 't' ? (c.d || 'ไม่อยู่ในเด็ค') : TYPES[c.t] }}</span>
             <span class="nx">{{ nextStar(c).s ? `ถึง ${nextStar(c).s}★ อีก ${nextStar(c).n} ใบ` : 'ครบ 3 ดาวแล้ว' }}<span v-if="need(c) > nextStar(c).n" class="gl"> · ถึงเป้า {{ need(c) }}</span></span>
           </span>
           <span class="lvs" role="group" :aria-label="'ระดับของ ' + c.n">
@@ -262,6 +280,11 @@ onMounted(() => {
 .pg-guide .cardbook li .nx { display: block; font-size: .8rem; font-weight: 600; color: var(--accent) }
 .pg-guide .cardbook li.done .nx { color: var(--done) }
 .pg-guide .cardbook li .nx .gl { font-weight: 400; color: var(--muted); white-space: nowrap }
+.pg-guide .cardbook .pw { flex: 1 1 260px; min-width: 0; max-width: 100%; font: inherit; font-size: 16px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); min-height: 40px }
+.pg-guide .cardbook .pow { background: var(--surface); border-left: 3px solid var(--accent); border-radius: 6px; padding: 6px 10px; font-size: .92rem; line-height: 1.45 }
+.pg-guide .cardbook .pow b { color: var(--accent) }
+.pg-guide .cardbook .pow .kd { font-size: .72rem; border: 1px solid var(--muted); color: var(--muted); border-radius: 4px; padding: 0 5px; margin-right: 4px; white-space: nowrap }
+.pg-guide .cardbook .pow .m { display: block; font-size: .8rem; color: var(--muted) }
 .pg-guide .cardbook .lvs { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden }
 .pg-guide .cardbook .lvs button { font: inherit; font-size: .8rem; min-width: 38px; min-height: 36px; padding: 0 4px; border: 0; border-left: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; white-space: nowrap }
 .pg-guide .cardbook .lvs button:first-child { border-left: 0 }

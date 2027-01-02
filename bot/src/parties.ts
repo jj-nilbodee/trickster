@@ -221,7 +221,9 @@ export async function partyAction(d: PartyDeps, body: any) {
       }, base && current?.updated_at);
       // The stored row changed between the check above and the write
       if (!party) throw conflict(await d.parties.get(c.guildId, pid!));
-      return { party };
+      // A person can be in only one party: take everyone just placed here out of any other party
+      const moved = await takeOutOfOthers(d, c.guildId, party);
+      return { party, moved };
     }
     case "delete": {
       if (!id) throw new ApiError(400, "ไม่พบปาร์ตี้");
@@ -279,6 +281,29 @@ export async function partyAction(d: PartyDeps, body: any) {
     default:
       throw new ApiError(400, "ไม่รู้จักคำสั่งนี้");
   }
+}
+
+/**
+ * Remove the members of `party` from every other party in the guild, and return the parties that changed.
+ * Each write is based on the version just read, so an edit someone makes at the same moment isn't lost:
+ * on a clash it reads the party again and retries.
+ */
+async function takeOutOfOthers(d: PartyDeps, guildId: string, party: Party): Promise<Party[]> {
+  if (!party.members.length) return [];
+  const here = new Set(party.members);
+  const changed: Party[] = [];
+  for (const other of await d.parties.list(guildId)) {
+    if (other.id === party.id || !other.members.some((u) => here.has(u))) continue;
+    let cur: Party | null = other;
+    for (let tries = 0; cur && tries < 3; tries++) {
+      const members = cur.members.filter((u) => !here.has(u));
+      if (members.length === cur.members.length) break;
+      const saved: Party | null = await d.parties.save({ ...cur, members }, cur.updated_at);
+      if (saved) { changed.push(saved); break; }
+      cur = await d.parties.get(guildId, other.id);
+    }
+  }
+  return changed;
 }
 
 const MAX_IMAGE = 3 * 1024 * 1024;

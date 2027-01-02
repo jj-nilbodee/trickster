@@ -229,6 +229,37 @@ group("party edits at the same time", () => {
     expect(err.data.party.members).toEqual(["d"]);
   });
 
+  it("keeps a person in only one party: saving them into a party takes them out of the others", async () => {
+    const { d, t } = setup();
+    const save = async (party: any) => ((await partyAction(d, { t, action: "save", party })) as any) as { party: Party; moved: Party[] };
+    const one = (await save({ name: "P1", members: ["a", "b", "c"] })).party;
+    const two = (await save({ name: "P2", members: ["d"] })).party;
+    const r = await save({ id: two.id, name: "P2", members: ["d", "b", "c"], updated_at: two.updated_at });
+    expect(r.party.members).toEqual(["d", "b", "c"]);
+    expect(r.moved.map((p) => [p.id, p.members])).toEqual([[one.id, ["a"]]]);
+    expect((await d.parties.get("111", one.id))!.members).toEqual(["a"]);
+    // Nothing else to move: no other party changes
+    expect((await save({ id: one.id, name: "P1", members: ["a", "e"], updated_at: r.moved[0].updated_at })).moved).toEqual([]);
+    const loaded = await loadParties(d, t);
+    const all = loaded.parties.flatMap((p) => p.members);
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it("takes a person out of another party even when that party changes at the same moment", async () => {
+    const { d, parties, t } = setup();
+    const one = ((await partyAction(d, { t, action: "save", party: { name: "P1", members: ["a", "b"] } })) as any).party as Party;
+    const two = ((await partyAction(d, { t, action: "save", party: { name: "P2", members: [] } })) as any).party as Party;
+    const realSave = parties.save.bind(parties);
+    let once = true;
+    // Someone adds c to P1 just before the server takes b out of it
+    parties.save = async (p: any, base?: string) => {
+      if (once && p.id === one.id) { once = false; await realSave({ ...(await parties.get("111", one.id))!, members: ["a", "b", "c"] }); }
+      return realSave(p, base);
+    };
+    await partyAction(d, { t, action: "save", party: { id: two.id, name: "P2", members: ["b"], updated_at: two.updated_at } });
+    expect((await parties.get("111", one.id))!.members).toEqual(["a", "c"]);
+  });
+
   it("still saves when the page sends no version (older open pages)", async () => {
     const { d, t } = setup();
     const made = ((await partyAction(d, { t, action: "save", party: { name: "ToC", members: [] } })) as any).party as Party;

@@ -300,7 +300,7 @@ function render() {
     <h2>สมาชิก</h2>
     ${dummyForm()}
     <div class="filters">
-      <div class="pool-hint">${actP ? `คลิกชื่อเพื่อเพิ่มเข้า <b>${esc(actP.name)}</b> (${actP.members.length}/${data.partySize}) หรือลากชื่อไปวางในปาร์ตี้ไหนก็ได้` : "สร้างปาร์ตี้ก่อน แล้วลากชื่อไปวาง"}</div>
+      <div class="pool-hint">${actP ? `คลิกชื่อเพื่อเพิ่มเข้า <b>${esc(actP.name)}</b> (${actP.members.length}/${data.partySize}) หรือลากชื่อไปวางในปาร์ตี้ไหนก็ได้ (หนึ่งคนอยู่ได้ปาร์ตี้เดียว ถ้าอยู่ปาร์ตี้อื่นจะถูกย้ายมา)` : "สร้างปาร์ตี้ก่อน แล้วลากชื่อไปวาง"}</div>
       <input type="search" id="q" placeholder="ค้นหาชื่อหรือสาย เช่น น้ำ" value="${esc(filter.q)}" aria-label="ค้นหา">
       <div class="chips">${chips}</div>
       <label class="check"><input type="checkbox" id="hide" ${filter.hideTaken ? "checked" : ""}> ซ่อนคนที่อยู่ในปาร์ตี้แล้ว</label>
@@ -347,8 +347,14 @@ function setStatus(id, text) {
 function saveNow(p) {
   const prev = inflight.get(p.id) || Promise.resolve();
   const run = prev.catch(() => {}).then(async () => {
-    const { party } = await api("POST", { action: "save", party: { id: p.id, name: p.name, note: p.note, members: p.members, updated_at: p.updated_at } });
+    const { party, moved } = await api("POST", { action: "save", party: { id: p.id, name: p.name, note: p.note, members: p.members, updated_at: p.updated_at } });
     p.updated_at = party.updated_at;
+    // The server took this party's members out of other parties: show that, unless we are editing one of them
+    for (const m of moved || []) {
+      const i = data.parties.findIndex((x) => x.id === m.id);
+      if (i >= 0 && !pending.has(m.id) && !inflight.has(m.id)) data.parties[i] = m;
+    }
+    if (moved && moved.length) render();
     return party;
   });
   inflight.set(p.id, run);
@@ -386,6 +392,35 @@ function scheduleSave(p, delay = 600) {
   pending.set(p.id, timer);
 }
 
+// A person can be in only one party: putting someone in `to` takes them out of any party they were in.
+// The old party is saved first, then the new one, so the server never sees them in two parties at once.
+function place(u, to) {
+  if (to.members.length >= data.partySize) { toast(`ปาร์ตี้เต็มแล้ว (${data.partySize} คน)`); render(); return false; }
+  const from = data.parties.filter((p) => p !== to && p.members.includes(u));
+  for (const p of from) p.members = p.members.filter((x) => x !== u);
+  to.members.push(u);
+  render();
+  if (!from.length) { scheduleSave(to, 300); return true; }
+  const m = byId().get(u);
+  toast(`ย้าย ${m ? m.name : "สมาชิก"} จาก ${from.map((p) => p.name).join(", ")} มา ${to.name}`);
+  for (const p of [...from, to]) { clearTimeout(pending.get(p.id)); pending.delete(p.id); setStatus(p.id, "กำลังบันทึก…"); }
+  (async () => {
+    for (const p of [...from, to]) {
+      try {
+        await saveNow(p);
+        setStatus(p.id, "บันทึกแล้ว ✓");
+      } catch (e) {
+        toast(e.message);
+        if (e.status === 409) takeLatest(p, e.data && e.data.party);
+        else setStatus(p.id, "บันทึกไม่สำเร็จ");
+        if (e.status === 404) load();
+        return;
+      }
+    }
+  })();
+  return true;
+}
+
 app.addEventListener("click", async (ev) => {
   const card = ev.target.closest(".party");
   if (card && desktop() && !ev.target.closest("button, input") && active !== card.dataset.party) {
@@ -417,11 +452,11 @@ app.addEventListener("click", async (ev) => {
       const target = data.parties.find((x) => x.id === active);
       if (!target) { toast(data.parties.length ? "กด \"เพิ่มคน\" ที่ปาร์ตี้ก่อน" : "สร้างปาร์ตี้ก่อน แล้วค่อยเลือกคน"); return; }
       const u = b.dataset.user;
-      if (target.members.includes(u)) target.members = target.members.filter((x) => x !== u);
-      else if (target.members.length >= data.partySize) { toast(`ปาร์ตี้เต็มแล้ว (${data.partySize} คน)`); return; }
-      else target.members.push(u);
-      render();
-      scheduleSave(target, 300);
+      if (target.members.includes(u)) {
+        target.members = target.members.filter((x) => x !== u);
+        render();
+        scheduleSave(target, 300);
+      } else place(u, target);
       break;
     }
     case "dummy-open":
@@ -619,12 +654,8 @@ app.addEventListener("drop", (ev) => {
   drag = null;
   if (!to || to === from) { render(); return; }
   if (to.members.includes(u)) { toast("อยู่ในปาร์ตี้นี้แล้ว"); render(); return; }
-  if (to.members.length >= data.partySize) { toast(`ปาร์ตี้เต็มแล้ว (${data.partySize} คน)`); render(); return; }
-  to.members.push(u);
-  if (from) { from.members = from.members.filter((x) => x !== u); scheduleSave(from, 300); }
-  active = to.id;
+  if (place(u, to)) active = to.id;
   render();
-  scheduleSave(to, 300);
 });
 
 document.getElementById("barDone").addEventListener("click", () => { active = null; render(); });
